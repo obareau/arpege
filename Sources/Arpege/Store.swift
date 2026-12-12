@@ -12,6 +12,7 @@ final class Live: ObservableObject {
     @Published var octave = 0
     @Published var playing = false
     @Published var held: [Int] = []
+    @Published var chord: [Int] = []          // mode accord : l'accord égrené
     @Published var extBpm: Double?        // tempo de l'horloge MIDI reçue
     @Published var pattern = 0            // motif en cours de lecture
     @Published var chainPos = 0           // place dans la chaîne
@@ -64,6 +65,7 @@ final class Store: ObservableObject {
             live.root = root
             if !playing { live.step = -1; live.sounding = nil }
         }
+        seq.onChord = { [weak live] c in live?.chord = c }
         midi.onMessage = { [weak self] status, d1, d2 in self?.midiIn(status, d1, d2) }
         midi.onRealtime = { [weak self] st in self?.seq.realtime(st) }
         seq.onExternalTempo = { [weak live] bpm in live?.extBpm = bpm }
@@ -260,7 +262,7 @@ final class Store: ObservableObject {
     /// de la touche jouée en dernier.
     func makeClip() -> ClipExport.Clip {
         ClipExport.render(patterns: patterns, settings: settings, root: live.root,
-                          chain: settings.chainOn && !settings.chain.isEmpty)
+                          chain: settings.chainOn && !settings.chain.isEmpty, chord: live.chord)
     }
 
     func clipFile() -> URL? {

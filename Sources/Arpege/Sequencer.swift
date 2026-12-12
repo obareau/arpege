@@ -22,6 +22,8 @@ final class Sequencer {
     private var scaleMask: [Bool]
 
     private var held: [Int] = []
+    private var chord: [Int] = []               // mode accord : l'accord en cours (ordre d'arrivée)
+    private var engine = ArpEngine()
     private(set) var root: Int
     private var playing = false
     private var gen = 0
@@ -48,6 +50,8 @@ final class Sequencer {
     /// Rappels, toujours sur le fil principal.
     var onTick: ((Tick) -> Void)?
     var onState: ((_ playing: Bool, _ held: [Int], _ root: Int) -> Void)?
+    /// Mode accord : l'accord égrené (même quand les touches sont lâchées en mode maintien).
+    var onChord: (([Int]) -> Void)?
     /// Tempo de l'horloge externe (nil = rien reçu depuis un moment).
     var onExternalTempo: ((Double?) -> Void)?
 
@@ -69,6 +73,7 @@ final class Sequencer {
         self.root = settings.refNote
         self.midi = midi
         self.synth = synth
+        configureEngine()
         startWatchdog()
     }
 
@@ -90,8 +95,11 @@ final class Sequencer {
         lock.lock()
         let channelChanged = settings.outChannel != s.outChannel
         let clockChanged = settings.clock != s.clock || settings.sendClock != s.sendClock
+        let modeChanged = settings.playMode != s.playMode
         self.patterns = patterns
         self.s = settings
+        configureEngine()
+        if modeChanged { chord = s.playMode == .chord ? held : []; engine.set(chord: chord) }
         // À l'arrêt, le motif choisi prend effet tout de suite ; en lecture,
         // à la fin du passage en cours (voir fire).
         if !playing { chainPos = 0; active = wantedPattern() }
@@ -125,11 +133,21 @@ final class Sequencer {
     func keyDown(_ n: Int) {
         lock.lock()
         held.removeAll { $0 == n }
+        let newChord = held.isEmpty
         held.append(n)
         root = n
+        if chordMode {
+            // Maintien : un accord tout neuf commence quand toutes les touches étaient lâchées.
+            if s.mode == .gate { chord = held }
+            else {
+                if newChord { chord = [] }
+                if !chord.contains(n) { chord.append(n) }
+            }
+            engine.set(chord: chord)
+        }
         if !playing {
             startLocked()
-        } else if s.retrig {
+        } else if s.retrig && (!chordMode || newChord) {
             restart = true
             // Horloge interne sans horloge envoyée : on repart tout de suite.
             // Sinon on attend le prochain pas pour rester calé sur l'horloge.
@@ -143,15 +161,31 @@ final class Sequencer {
         lock.lock()
         held.removeAll { $0 == n }
         if let last = held.last { root = last }
+        if chordMode && s.mode == .gate { chord = held; engine.set(chord: chord) }
         let shouldStop = held.isEmpty && s.mode == .gate && playing
         lock.unlock()
         if shouldStop { stop() } else { publishState() }
     }
 
+    /// Mode accord + maintien, à la souris : un clic ajoute la note à l'accord ou l'en retire.
+    func toggleChordNote(_ n: Int) {
+        lock.lock()
+        if let i = chord.firstIndex(of: n) { chord.remove(at: i) } else { chord.append(n); root = n }
+        engine.set(chord: chord)
+        let stopNow = chord.isEmpty && playing
+        if !chord.isEmpty && !playing { startLocked() }
+        lock.unlock()
+        if stopNow { stop() } else { publishState() }
+    }
+
     /// Lâche toutes les touches (bouton « libérer » en mode maintien).
     func releaseAll() {
-        lock.lock(); held = []; lock.unlock()
-        publishState()
+        lock.lock()
+        held = []
+        let stopNow = chordMode && playing
+        if chordMode { chord = []; engine.set(chord: []) }
+        lock.unlock()
+        if stopNow { stop() } else { publishState() }
     }
 
     /// Fait entendre une note isolée (édition de la grille à l'arrêt).
@@ -309,6 +343,7 @@ final class Sequencer {
             pos = s.direction == .backward ? l - 1 : 0
             pingDir = 1; oct = 0; count = 0
             tiedNote = nil
+            engine.reset()
             if !external { nextTime = now }
         }
         let len = max(1, pattern.length)
@@ -323,20 +358,33 @@ final class Sequencer {
         let step = pattern.steps[idx]
         let stepOct = oct
         // Probabilité : le pas peut se taire à ce passage.
-        let sounds = step.on && (step.prob >= 1 || Double.random(in: 0..<1) < step.prob)
-        let n = noteFor(step.note + stepOct * 12)
+        let rolled = step.on && (step.prob >= 1 || Double.random(in: 0..<1) < step.prob)
+        // Mode accord : le pas allumé prend la note suivante de l'accord (même s'il se tait,
+        // pour que le rythme et l'ordre restent alignés).
+        var group: [Int] = []
+        if chordMode {
+            if step.on { group = chordNotes(step, octave: stepOct, peek: false) }
+        } else {
+            group = [noteFor(step.note + stepOct * 12)]
+        }
+        let sounds = rolled && !group.isEmpty
+        let n = group.first ?? 0
 
         // On avance d'abord : le lien a besoin de connaître le pas suivant
         // (qui peut appartenir au motif suivant de la chaîne).
         if advance(len) { nextPattern() }
         let nextStep = pattern.steps[min(pos, pattern.length - 1)]
-        let target = noteFor(nextStep.note + oct * 12)
+        let target: Int? = chordMode
+            ? (nextStep.on ? chordNotes(nextStep, octave: oct, peek: true).first : nil)
+            : noteFor(nextStep.note + oct * 12)
 
         var sounded: Int?
         if sounds {
             let r = max(1, min(Step.maxRatchet, step.ratchet))
             let ch = s.outChannel
-            if r > 1 {
+            if group.count > 1 {
+                playGroup(group, step: step, dur: dur, ratchets: r, ch: ch, at: now)
+            } else if r > 1 {
                 // Ratchet : r frappes régulières dans le pas, chacune bien détachée.
                 let sub = dur / Double(r)
                 let length = sub * min(step.gate, 0.85)
@@ -350,7 +398,7 @@ final class Sequencer {
                     // Tient jusqu'au pas suivant (léger chevauchement = legato).
                     play(n, step.vel, ch, at: now, length: dur + 0.012)
                 case .glide:
-                    let run = glissando(from: n, to: target)
+                    let run = target.map { glissando(from: n, to: $0) } ?? []
                     if run.isEmpty {
                         play(n, step.vel, ch, at: now, length: dur * max(step.gate, 0.5))
                     } else {
@@ -367,7 +415,7 @@ final class Sequencer {
             }
             sounded = n
         }
-        tiedNote = sounds && step.link == .tie && step.ratchet <= 1 ? n : nil
+        tiedNote = sounds && group.count == 1 && step.link == .tie && step.ratchet <= 1 ? n : nil
 
         if external {
             nextTime = .max              // le prochain pas viendra de l'horloge
@@ -381,6 +429,55 @@ final class Sequencer {
         let tick = Tick(step: idx, note: sounded, root: root, octave: stepOct,
                         pattern: playedPattern, chainPos: playedChainPos)
         DispatchQueue.main.async { [weak self] in self?.onTick?(tick) }
+    }
+
+    // MARK: - Mode accord
+
+    private var chordMode: Bool { s.playMode == .chord }
+
+    private func configureEngine() {
+        engine.configure(order: s.chordOrder, octaves: s.octaves, octDir: s.chordOctDir, repeatCount: s.chordRepeat)
+    }
+
+    /// Note(s) d'un pas en mode accord (verrou tenu).
+    private func chordNotes(_ step: Step, octave: Int, peek: Bool) -> [Int] {
+        if engine.isEmpty { engine.set(chord: [root]) }      // lecture sans accord : la touche neutre
+        let quant: (Int) -> Int = { n in
+            // Avec une tonique fixe, l'accord est ramené dans la gamme ;
+            // « suit la touche » laisse l'accord tel qu'il est joué.
+            guard self.s.scale != Scales.chromaticID, self.s.tonic >= 0 else { return self.clampNote(n) }
+            return self.clampNote(Scales.quantize(n, mask: self.scaleMask, tonic: self.s.tonic))
+        }
+        switch s.chordGrid {
+        case .degrees:
+            guard let d = ArpEngine.degree(step.note, chord: engine.played) else { return [] }
+            return [quant(d + octave * 12)]
+        case .rhythm, .interval:
+            let add = s.chordGrid == .interval ? step.note : 0
+            let raw = peek ? engine.peek() : engine.next()
+            return raw.map { quant($0 + add) }
+        }
+    }
+
+    /// Plusieurs notes dans le pas : accord plaqué, ou gratté (égrené très vite).
+    private func playGroup(_ group: [Int], step: Step, dur: Double, ratchets r: Int, ch: Int, at now: UInt64) {
+        let strum = s.chordOrder == .strum
+        let up = strum ? engine.nextStrumDirection() : true
+        let notes = up ? group : group.reversed()
+        let gap = strum ? min(0.03, dur / Double(notes.count * 3)) : 0
+        let sub = dur / Double(r)
+        let length = r > 1 ? sub * min(step.gate, 0.85)
+            : (step.link == .tie ? dur + 0.012 : (step.gate >= 0.99 ? dur * 1.02 : dur * step.gate))
+        for k in 0..<r {
+            for (j, m) in notes.enumerated() {
+                let off = sub * Double(k) + gap * Double(j)
+                if off == 0 { strike(m, step.vel, ch, at: now, length: length) }
+                else {
+                    let v = strum ? max(1, step.vel - j * 4) : step.vel
+                    ons.append((now + Sequencer.ticks(off), m, v, ch, max(0.01, length - gap * Double(j))))
+                }
+            }
+        }
     }
 
     /// Joue la note, sauf si elle prolonge la même note liée au pas précédent.
@@ -502,8 +599,11 @@ final class Sequencer {
 
     private func publishState() {
         lock.lock()
-        let p = playing, h = held, r = root
+        let p = playing, h = held, r = root, c = chordMode ? chord : []
         lock.unlock()
-        DispatchQueue.main.async { [weak self] in self?.onState?(p, h, r) }
+        DispatchQueue.main.async { [weak self] in
+            self?.onState?(p, h, r)
+            self?.onChord?(c)
+        }
     }
 }

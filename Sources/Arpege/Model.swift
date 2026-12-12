@@ -134,6 +134,11 @@ struct Settings: Codable, Equatable {
     var sigNum: Int = 4              // mesure : nombre de temps…
     var sigDen: Int = 4              // … et valeur du temps (4 = noire, 8 = croche…)
     var libStyle: Bool = true        // bibliothèque : charger aussi tempo, division, timbre…
+    var playMode: PlayMode = .transpose
+    var chordOrder: ChordOrder = .up
+    var chordGrid: ChordGrid = .rhythm
+    var chordOctDir: OctDir = .up
+    var chordRepeat: Int = 1
 
     init() {}
 
@@ -155,6 +160,9 @@ struct Settings: Codable, Equatable {
         chainOn = v(.chainOn, d.chainOn); chain = v(.chain, d.chain)
         sigNum = v(.sigNum, d.sigNum); sigDen = v(.sigDen, d.sigDen)
         libStyle = v(.libStyle, d.libStyle)
+        playMode = v(.playMode, d.playMode); chordOrder = v(.chordOrder, d.chordOrder)
+        chordGrid = v(.chordGrid, d.chordGrid); chordOctDir = v(.chordOctDir, d.chordOctDir)
+        chordRepeat = v(.chordRepeat, d.chordRepeat)
     }
 }
 

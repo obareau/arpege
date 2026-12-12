@@ -18,7 +18,7 @@ enum ClipExport {
     }
 
     /// Un cycle complet : le motif une fois (toutes octaves), ou toute la chaîne.
-    static func render(patterns: [Pattern], settings s: Settings, root: Int, chain: Bool) -> Clip {
+    static func render(patterns: [Pattern], settings s: Settings, root: Int, chain: Bool, chord: [Int] = []) -> Clip {
         let useChain = chain && !s.chain.isEmpty
         let order = useChain ? s.chain.map { min(max(0, $0), patterns.count - 1) } : [min(s.current, patterns.count - 1)]
         let mask = Scales.scale(s.scale).mask
@@ -66,6 +66,36 @@ enum ClipExport {
             }
         }
 
+        // Mode accord : on répète le motif jusqu'à faire le tour de l'accord (16 fois au plus).
+        let chordMode = s.playMode == .chord
+        var engine = ArpEngine()
+        if chordMode {
+            engine.configure(order: s.chordOrder, octaves: s.octaves, octDir: s.chordOctDir, repeatCount: s.chordRepeat)
+            engine.set(chord: chord.isEmpty ? [root] : chord)
+            if s.chordGrid != .degrees {
+                let perPass = seq.filter { patterns[$0.pat].steps[$0.step].on }.count
+                if perPass > 0 {
+                    let L = engine.cycleLength
+                    func gcd(_ a: Int, _ b: Int) -> Int { b == 0 ? a : gcd(b, a % b) }
+                    let passes = min(16, L / gcd(L, perPass))
+                    if passes > 1 { seq = Array(repeating: seq, count: passes).flatMap { $0 } }
+                }
+            }
+        }
+        func chordNotes(_ st: Step, _ octave: Int, peek: Bool) -> [Int] {
+            let quant: (Int) -> Int = { n in
+                guard s.scale != Scales.chromaticID, s.tonic >= 0 else { return min(127, max(0, n)) }
+                return min(127, max(0, Scales.quantize(n, mask: mask, tonic: s.tonic)))
+            }
+            switch s.chordGrid {
+            case .degrees:
+                return ArpEngine.degree(st.note, chord: engine.played).map { [quant($0 + octave * 12)] } ?? []
+            case .rhythm, .interval:
+                let add = s.chordGrid == .interval ? st.note : 0
+                return (peek ? engine.peek() : engine.next()).map { quant($0 + add) }
+            }
+        }
+
         // 2. Notes
         var notes: [Note] = []
         var t = 0.0
@@ -76,13 +106,35 @@ enum ClipExport {
             let start = Int(t.rounded())
             defer { t += dur }
             guard step.on else { tied = nil; continue }
-            let n = noteFor(step.note + e.oct * 12)
+            let group = chordMode ? chordNotes(step, e.oct, peek: false) : [noteFor(step.note + e.oct * 12)]
+            guard let n = group.first else { tied = nil; continue }
             let next = seq[(k + 1) % seq.count]
-            let target = noteFor(patterns[next.pat].steps[next.step].note + next.oct * 12)
+            let nextStep = patterns[next.pat].steps[next.step]
+            let target = chordMode
+                ? (nextStep.on ? chordNotes(nextStep, next.oct, peek: true).first ?? n : n)
+                : noteFor(nextStep.note + next.oct * 12)
             let r = max(1, min(Step.maxRatchet, step.ratchet))
 
             func add(_ at: Double, _ len: Double, _ pitch: Int, _ vel: Int) {
                 notes.append(Note(start: Int(at.rounded()), length: max(1, Int(len.rounded())), pitch: pitch, vel: vel))
+            }
+
+            if group.count > 1 {
+                // Accord plaqué ou gratté
+                let strum = s.chordOrder == .strum
+                let up = strum ? engine.nextStrumDirection() : true
+                let g = up ? group : group.reversed()
+                let gap = strum ? min(Double(ppq) / 32, dur / Double(g.count * 3)) : 0
+                let sub = dur / Double(r)
+                let len = r > 1 ? sub * min(step.gate, 0.85) : (step.link == .tie ? dur : (step.gate >= 0.99 ? dur : dur * step.gate))
+                for i in 0..<r {
+                    for (j, m) in g.enumerated() {
+                        add(t + sub * Double(i) + gap * Double(j), max(1, len - gap * Double(j)), m,
+                            strum ? max(1, step.vel - j * 4) : step.vel)
+                    }
+                }
+                tied = nil
+                continue
             }
 
             if r > 1 {

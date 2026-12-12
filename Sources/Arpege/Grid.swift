@@ -54,9 +54,10 @@ struct SequenceGrid: View {
             let y = CGFloat(r) * rowH
             let rect = CGRect(x: x0, y: y, width: size.width - x0, height: rowH)
             let note = root + off
-            let ok = store.inScale(note, root: root)
+            let chordMode = store.settings.playMode == .chord
+            let ok = chordMode ? true : store.inScale(note, root: root)
             var fill = NoteName.isBlack(note) ? Color(hex: 0x0D0D0D) : Color(hex: 0x151515)
-            if store.scaleOn { fill = ok ? Color(hex: 0x181818) : Color(hex: 0x070707) }
+            if store.scaleOn && !chordMode { fill = ok ? Color(hex: 0x181818) : Color(hex: 0x070707) }
             if off == 0 { fill = Theme.accent.opacity(ok ? 0.10 : 0.05) }
             ctx.fill(Path(rect), with: .color(fill))
             if off % 12 == 0 {
@@ -64,8 +65,24 @@ struct SequenceGrid: View {
                          with: .color(off == 0 ? Theme.accent.opacity(0.35) : Theme.dim.opacity(0.6)))
             }
             // Étiquette : décalage + nom de la note réellement jouée
-            let label = off == 0 ? "● \(NoteName.short(note))"
+            var label = off == 0 ? "● \(NoteName.short(note))"
                 : String(format: "%+d %@", off, NoteName.short(note))
+            if chordMode {
+                switch store.settings.chordGrid {
+                case .degrees:
+                    // Ligne k = k-ième note de l'accord, puis l'octave au-dessus / au-dessous.
+                    let c = live.chord.isEmpty ? [root] : live.chord
+                    let n = Set(c).count
+                    let idx = ((off % n) + n) % n
+                    let o = Int(floor(Double(off) / Double(n)))
+                    let name = ArpEngine.degree(off, chord: c).map { NoteName.short($0) } ?? ""
+                    label = "\(idx + 1)" + (o == 0 ? "" : (o > 0 ? "↑\(o)" : "↓\(-o)")) + " " + name
+                case .interval:
+                    label = off == 0 ? "● accord" : String(format: "%+d", off)
+                case .rhythm:
+                    label = off == 0 ? "● rythme" : ""
+                }
+            }
             ctx.draw(Text(label)
                         .font(Theme.mono(min(10, rowH * 0.75), off == 0 ? .bold : .regular))
                         .foregroundColor(!ok ? Theme.dim
@@ -89,7 +106,8 @@ struct SequenceGrid: View {
             let s = p.steps[c]
             // La note est dessinée là où elle sonne (ramenée dans la gamme) ;
             // un petit repère reste sur la ligne où elle est écrite.
-            let played = store.quantized(root + s.note, root: root) - root
+            let played = store.settings.playMode == .chord ? s.note
+                : store.quantized(root + s.note, root: root) - root
             let shown = min(Pattern.range.upperBound, max(Pattern.range.lowerBound, played))
             if s.on && shown != s.note {
                 let wr = Pattern.range.upperBound - s.note
@@ -137,7 +155,8 @@ struct SequenceGrid: View {
         }
         // Liens : trait plein = lié, pointillé en pente = glissando vers le pas suivant.
         func rowY(_ st: Step) -> CGFloat {
-            let played = store.quantized(root + st.note, root: root) - root
+            let played = store.settings.playMode == .chord ? st.note
+                : store.quantized(root + st.note, root: root) - root
             let r = Pattern.range.upperBound - min(Pattern.range.upperBound, max(Pattern.range.lowerBound, played))
             return CGFloat(r) * rowH + rowH / 2
         }
@@ -250,6 +269,12 @@ struct PianoView: View {
                     .onChanged { v in
                         Focus.clear()
                         guard let n = note(at: v.location, size: g.size, whites: whites, ww: ww) else { return }
+                        // Mode accord + maintien : chaque touche cliquée (ou survolée en glissant)
+                        // entre dans l'accord ou en sort.
+                        if store.settings.playMode == .chord && store.settings.mode == .latch {
+                            if n != mouseNote { mouseNote = n; store.seq.toggleChordNote(n) }
+                            return
+                        }
                         if n != mouseNote {
                             if let m = mouseNote { store.seq.keyUp(m) }
                             mouseNote = n
@@ -257,7 +282,9 @@ struct PianoView: View {
                         }
                     }
                     .onEnded { _ in
-                        if let m = mouseNote { store.seq.keyUp(m) }
+                        if let m = mouseNote, !(store.settings.playMode == .chord && store.settings.mode == .latch) {
+                            store.seq.keyUp(m)
+                        }
                         mouseNote = nil
                     })
         }
@@ -277,7 +304,7 @@ struct PianoView: View {
     }
 
     private func draw(_ ctx: GraphicsContext, _ size: CGSize, whites: [Int], ww: CGFloat) {
-        let held = Set(live.held)
+        let held = Set(live.held).union(live.chord)
         let kb0 = 12 * (store.kbOctave + 2)
         for (i, n) in whites.enumerated() {
             let r = CGRect(x: CGFloat(i) * ww + 1, y: 0, width: ww - 2, height: size.height)

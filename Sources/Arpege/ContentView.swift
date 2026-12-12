@@ -174,7 +174,24 @@ struct RootDisplay: View {
 
     var body: some View {
         let t = live.root - store.settings.refNote
+        let chordMode = store.settings.playMode == .chord
         HStack(spacing: 14) {
+            if chordMode {
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(Theme.spaced("accord")).font(Theme.mono(8, .bold)).foregroundStyle(Theme.muted)
+                    Text(live.chord.isEmpty ? "—"
+                         : Array(Set(live.chord)).sorted().map { NoteName.short($0) }.joined(separator: " "))
+                        .font(Theme.mono(live.chord.count > 4 ? 13 : 18, .bold))
+                        .foregroundStyle(live.chord.isEmpty ? Theme.dim : Theme.accent)
+                        .lineLimit(1)
+                        .frame(maxWidth: 260, alignment: .trailing)
+                }
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(Theme.spaced("ordre")).font(Theme.mono(8, .bold)).foregroundStyle(Theme.muted)
+                    Text(store.settings.chordOrder.label)
+                        .font(Theme.mono(12, .bold)).foregroundStyle(Theme.ink).lineLimit(1)
+                }
+            } else {
             VStack(alignment: .trailing, spacing: 2) {
                 Text(Theme.spaced("touche")).font(Theme.mono(8, .bold)).foregroundStyle(Theme.muted)
                 Text(NoteName.name(live.root))
@@ -186,6 +203,7 @@ struct RootDisplay: View {
                 Text(t == 0 ? "±0" : String(format: "%+d", t))
                     .font(Theme.mono(20, .bold))
                     .foregroundStyle(Theme.ink)
+            }
             }
             if store.scaleOn {
                 VStack(alignment: .trailing, spacing: 2) {
@@ -279,8 +297,16 @@ struct KeyboardHint: View {
                 .font(Theme.mono(9))
                 .foregroundStyle(Theme.muted)
                 .lineLimit(1)
+                .layoutPriority(-1)
             Spacer()
-            if store.settings.mode == .latch && !live.held.isEmpty {
+            if store.settings.playMode == .chord && store.settings.mode == .latch {
+                Text("souris : un clic sur le piano ajoute ou retire une note de l'accord")
+                    .font(Theme.mono(9)).foregroundStyle(Theme.accent).lineLimit(1)
+                if !live.chord.isEmpty {
+                    Button("Vider l'accord") { store.seq.releaseAll() }
+                        .buttonStyle(ArpButtonStyle(compact: true))
+                }
+            } else if store.settings.mode == .latch && !live.held.isEmpty {
                 Button("Libérer") { store.seq.releaseAll() }
                     .buttonStyle(ArpButtonStyle(compact: true))
             }
@@ -297,6 +323,12 @@ struct SidePanel: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 SectionHeader(title: "jeu")
+                HStack {
+                    Label2(text: "mode")
+                    Seg(options: PlayMode.allCases, value: $store.settings.playMode,
+                        label: { $0.label }, help: { $0.help })
+                }
+                if store.settings.playMode == .chord { ChordSection(store: store) }
                 HStack { Label2(text: "sens"); Seg(options: Direction.allCases, value: $store.settings.direction,
                                                     label: { $0.rawValue }, help: { $0.label }) }
                 HStack { Label2(text: "octaves"); Seg(options: [1, 2, 3, 4], value: $store.settings.octaves,
@@ -693,6 +725,100 @@ struct SignaturePicker: View {
         }
         .padding(14)
         .frame(width: 360)
+        .background(Theme.bg)
+    }
+}
+
+/// Réglages du mode accord, dans le panneau JEU.
+struct ChordSection: View {
+    @ObservedObject var store: Store
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack { Label2(text: "ordre"); ChordOrderPicker(store: store) }
+            HStack {
+                Label2(text: "grille")
+                Seg(options: ChordGrid.allCases, value: $store.settings.chordGrid,
+                    label: { $0.label }, help: { $0.help })
+            }
+            HStack {
+                Label2(text: "côté oct.")
+                Seg(options: OctDir.allCases, value: $store.settings.chordOctDir,
+                    label: { $0.label }, help: { $0.help })
+            }
+            .help("De quel côté s'ajoutent les octaves réglées plus bas")
+            HStack {
+                Label2(text: "répéter")
+                Seg(options: [1, 2, 3, 4], value: $store.settings.chordRepeat,
+                    label: { "×\($0)" }, help: { "Chaque note de l'accord jouée \($0) fois" })
+            }
+            Text(store.settings.chordGrid.help)
+                .font(Theme.mono(9)).foregroundStyle(Theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+/// Choix de l'ordre de jeu de l'accord : par familles, avec un exemple.
+struct ChordOrderPicker: View {
+    @ObservedObject var store: Store
+    @Local private var open = false
+
+    var body: some View {
+        Button(action: { open.toggle() }) {
+            HStack {
+                Text(store.settings.chordOrder.label).font(Theme.mono(10, .bold))
+                    .foregroundStyle(Theme.accent).lineLimit(1)
+                Spacer(minLength: 4)
+                Text("▾").font(Theme.mono(10)).foregroundStyle(Theme.accent)
+            }
+            .padding(.horizontal, 8)
+            .frame(maxWidth: .infinity)
+            .frame(height: 24)
+            .background(RoundedRectangle(cornerRadius: 4).fill(open ? Theme.accent.opacity(0.14) : Theme.panel))
+            .overlay(RoundedRectangle(cornerRadius: 4).stroke(open ? Theme.accent : Theme.line, lineWidth: 1))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(store.settings.chordOrder.help)
+        .popover(isPresented: $open, arrowEdge: .leading) { list }
+    }
+
+    private var list: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(Theme.spaced("ordre de l'accord")).font(Theme.mono(9, .bold)).foregroundStyle(Theme.accent)
+                Text("Exemples sur un accord de 4 notes, de la plus grave (1) à la plus aiguë (4) ; ' = octave au-dessus")
+                    .font(Theme.mono(9)).foregroundStyle(Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                ForEach(ChordOrder.families, id: \.0) { fam in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(fam.0.uppercased()).font(Theme.mono(8, .bold)).foregroundStyle(Theme.muted)
+                            .padding(.top, 4)
+                        ForEach(fam.1) { o in
+                            let on = o == store.settings.chordOrder
+                            Button(action: { store.settings.chordOrder = o }) {
+                                HStack {
+                                    Text(o.label).font(Theme.mono(11, on ? .bold : .regular))
+                                        .foregroundStyle(on ? Theme.bg : Theme.ink)
+                                    Spacer()
+                                    Text(o.example).font(Theme.mono(10))
+                                        .foregroundStyle(on ? Theme.bg.opacity(0.8) : Theme.muted)
+                                }
+                                .padding(.horizontal, 8)
+                                .frame(height: 24)
+                                .background(RoundedRectangle(cornerRadius: 4).fill(on ? Theme.accent : Color.clear))
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .help(o.help)
+                        }
+                    }
+                }
+            }
+            .padding(14)
+        }
+        .frame(width: 480, height: 560)
         .background(Theme.bg)
     }
 }

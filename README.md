@@ -24,6 +24,35 @@ App native SwiftUI pour macOS 13 (Ventura) et plus récent, sur Apple Silicon co
 - **8 emplacements de motifs** (A à H), à remplir depuis la bibliothèque.
 - **Outils sur le motif** : décaler, transposer d'un demi-ton, motif au hasard, effacer, copier-coller, revenir au motif d'origine.
 
+### Mode accord
+
+![Mode accord : Do Mi Sol égrené, grille en degrés](docs/accord.png)
+
+Dans le panneau JEU, **mode : Accord**. Arpège égrène alors l'accord tenu au lieu de transposer le motif.
+
+**24 ordres de jeu**, avec un exemple pour chacun dans le menu :
+
+| Famille | Ordres |
+|---|---|
+| Classiques | montée, descente, montée-descente, montée-descente avec les bouts doublés, descente-montée (simple ou bouts doublés), ordre joué, accord plaqué |
+| Convergent, pouce, auriculaire | convergent, divergent, convergent puis divergent, pouce (montée ou montée-descente), auriculaire (montée ou montée-descente) |
+| Hasards | hasard, hasard sans redite (toutes les notes passent avant de revenir), hasard figé (un ordre tiré puis répété), marche au hasard (toujours une note voisine) |
+| En plus | escalier (1 2 3, 2 3 4…), une sur deux, rebond d'octave, renversements (la basse passe en haut à chaque tour), gratté (égrené comme une guitare, vers le haut puis vers le bas) |
+
+**La grille reste active**. Le motif donne le rythme, les accents, la durée, la probabilité, les rafales, les liaisons et les glissandos. Trois façons de l'utiliser :
+
+- **Rythme** : chaque pas allumé joue la note suivante de l'accord ;
+- **Décalé** : pareil, et la hauteur du pas s'ajoute à la note (+12 = une octave au-dessus, +7 = une quinte) ;
+- **Degrés** : chaque pas choisit une note de l'accord. La grille affiche alors 1, 2, 3… et les octaves (↑1, ↓1).
+
+**Réglages** :
+- octaves (1 à 4), au-dessus, au-dessous ou des deux côtés ;
+- chaque note répétée 1 à 4 fois ;
+- en maintien, l'accord reste après qu'on a lâché les touches ;
+- une gamme à tonique fixe ramène l'accord dans la gamme.
+
+Au clavier MIDI ou au clavier de l'ordinateur, on tient l'accord. **À la souris**, en maintien, chaque clic sur le piano ajoute la note à l'accord ou l'en retire. L'accord s'affiche en haut et s'allume sur le piano. L'export MIDI suit le mode accord, sur un tour complet de l'accord.
+
 ### Bibliothèque : 80 motifs par styles
 
 ![La bibliothèque, style École de Berlin](docs/bibliotheque.png)
@@ -129,6 +158,8 @@ Toutes sont ramenées à l'accord tempéré, c'est-à-dire aux 12 demi-tons du c
 |---|---|
 | Grille | Un clic pose la note, un second clic sur la même note éteint le pas, un glisser remplit plusieurs pas |
 | Bandes VÉL / DURÉE / PROBA / RAFALE | Cliquer ou glisser pour régler chaque pas. Un pas incertain a un contour pointillé sur la grille, et un ratchet découpe sa cellule en autant de frappes |
+| Panneau JEU, mode Accord | Ordre, grille (Rythme, Décalé, Degrés), côté des octaves, répétition |
+| Piano, mode accord + maintien | Un clic ajoute ou retire une note de l'accord ; « Vider l'accord » repart de zéro |
 | Bande LIEN | Un clic fait tourner : aucun lien → lié ⌒ → glissando ⟋. Sur la grille, une courbe relie les notes liées et un pointillé en pente montre le glissando |
 | Bouton MESURE | Préréglages, ou temps et valeur libres ; « Motif = 1 mesure » |
 | BIBLIOTHÈQUE | Un clic sur un motif le charge ; « Annuler » revient en arrière |
@@ -147,6 +178,7 @@ Les octaves suivent la convention française : le Do central (MIDI 60) s'appelle
 
 | Version | Nouveautés |
 |---|---|
+| 1.7 | Mode accord : 24 ordres de jeu, grille en rythme, décalé ou degrés |
 | 1.6 | Bibliothèque de 80 motifs en 10 styles |
 | 1.5 | Mesure réglable (3/4, 6/8, 15/16, 15/6…) |
 | 1.4 | Chaînage de motifs, notes liées, glissandos, numéros de pas, export MIDI avec glisser-déposer vers Ableton Live |
@@ -156,26 +188,6 @@ Les octaves suivent la convention française : le Do central (MIDI 60) s'appelle
 | 1.0 | Première version |
 
 ## Feuille de route
-
-### Mode accord
-
-Jouer un accord, et Arpège l'égrène. Le but est d'aller plus loin que les arpégiateurs de Logic et d'Ableton Live.
-
-**Ordres de jeu** :
-- les classiques : montée, descente, montée-descente, avec ou sans répétition des notes extrêmes, dans l'ordre joué, accord plaqué ;
-- les ordres de Live :
-  - convergent et divergent (de l'extérieur vers le centre et inversement), et les deux enchaînés ;
-  - pouce (une note de basse entre chaque note) et auriculaire (une note aiguë entre chaque note), en montée ou en montée-descente ;
-- les hasards :
-  - hasard simple ;
-  - hasard sans répétition (toutes les notes passent avant de revenir) ;
-  - hasard tiré une fois puis répété ;
-  - marche aléatoire, qui avance d'une note au-dessus ou au-dessous ;
-- en plus : intervalles en spirale, sauts d'une note sur deux, accord égrené comme une guitare (strum), renversements d'accord à chaque tour.
-
-**Combiné à la grille** : le motif donne le rythme, les accents, la durée, la probabilité, les rafales, les liaisons et les glissandos. Chaque pas peut aussi désigner une note de l'accord tenu (1re, 2e, 3e, la plus grave, la plus aiguë…) au lieu d'un intervalle.
-
-**Réglages** : octaves dans les deux sens, répétition de chaque note, maintien de l'accord, transposition de l'accord par la gamme choisie.
 
 ### Bibliothèque
 
@@ -198,6 +210,7 @@ L'app est signée « ad hoc », sans notarisation Apple. Au premier lancement d'
 | Fichier | Rôle |
 |---|---|
 | `Sequencer.swift` | Moteur de lecture, qui tourne en tâche de fond à haute priorité et s'appuie sur l'horloge précise de la machine (`mach_absolute_time`) : pas, swing, sens, octaves, fins de notes, liaisons, glissandos, chaîne |
+| `Chord.swift` | Mode accord : les 24 ordres et le moteur qui égrène l'accord |
 | `Library.swift`, `LibraryPicker.swift` | Les 80 motifs (une ligne de texte par motif) et la fenêtre de la bibliothèque |
 | `ClipExport.swift` | Rendu d'un motif ou de la chaîne en fichier MIDI standard (format 0, 480 tics par noire) |
 | `MIDI.swift` | CoreMIDI : entrée, port virtuel, sortie vers un appareil |
