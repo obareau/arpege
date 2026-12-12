@@ -1,0 +1,324 @@
+import SwiftUI
+
+struct ContentView: View {
+    @ObservedObject var store: Store
+
+    var body: some View {
+        VStack(spacing: 0) {
+            TopBar(store: store, live: store.live)
+            Rectangle().fill(Theme.line).frame(height: 1)
+            HStack(spacing: 0) {
+                VStack(spacing: 10) {
+                    PatternBar(store: store)
+                    SequenceGrid(store: store, live: store.live)
+                        .frame(minHeight: 300)
+                    StepLane(store: store, live: store.live, title: "vél",
+                             value: { Double($0.vel) / 127 },
+                             set: { s, f in s.vel = max(1, Int((f * 127).rounded())) })
+                        .frame(height: 54)
+                    StepLane(store: store, live: store.live, title: "durée",
+                             value: { $0.gate },
+                             set: { s, f in s.gate = max(0.05, f) })
+                        .frame(height: 40)
+                    KeyboardHint(store: store, live: store.live)
+                    PianoView(store: store, live: store.live)
+                        .frame(height: 92)
+                }
+                .padding(14)
+                Rectangle().fill(Theme.line).frame(width: 1)
+                SidePanel(store: store)
+                    .frame(width: 270)
+            }
+        }
+        .background(Theme.bg)
+        .preferredColorScheme(.dark)
+        .tint(Theme.accent)
+    }
+}
+
+// MARK: - Barre du haut
+
+struct TopBar: View {
+    @ObservedObject var store: Store
+    @ObservedObject var live: Live
+    @Local private var taps: [Date] = []
+
+    var body: some View {
+        HStack(spacing: 18) {
+            Logo(playing: live.playing)
+
+            Button(action: { store.seq.toggle() }) {
+                ZStack {
+                    Circle().fill(live.playing ? Theme.accent : Theme.panel)
+                    Circle().stroke(Theme.accent, lineWidth: 1.5)
+                    Image(systemName: live.playing ? "stop.fill" : "play.fill")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(live.playing ? Theme.bg : Theme.accent)
+                        .offset(x: live.playing ? 0 : 1.5)
+                }
+                .frame(width: 42, height: 42)
+            }
+            .buttonStyle(.plain)
+            .help("Lecture / arrêt (barre d'espace)")
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(Theme.spaced("tempo")).font(Theme.mono(8, .bold)).foregroundStyle(Theme.muted)
+                HStack(spacing: 6) {
+                    DragNumber(value: $store.settings.bpm, range: 30...300)
+                    Button("TAP") { tap() }
+                        .buttonStyle(ArpButtonStyle(compact: true))
+                        .help("Taper le tempo")
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(Theme.spaced("division")).font(Theme.mono(8, .bold)).foregroundStyle(Theme.muted)
+                Seg(options: Rate.allCases, value: $store.settings.rate, label: { $0.rawValue })
+                    .frame(width: 270)
+            }
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(Theme.spaced("touche")).font(Theme.mono(8, .bold)).foregroundStyle(Theme.muted)
+                Seg(options: KeyMode.allCases, value: $store.settings.mode,
+                    label: { $0.label }, help: { $0.help })
+                    .frame(width: 150)
+            }
+
+            Spacer()
+            RootDisplay(store: store, live: live)
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 12)
+        .background(Color(hex: 0x0E0E0E))
+    }
+
+    private func tap() {
+        let now = Date()
+        taps = (taps + [now]).filter { now.timeIntervalSince($0) < 2.5 }
+        guard taps.count >= 2 else { return }
+        let gaps = zip(taps.dropFirst(), taps).map { $0.timeIntervalSince($1) }
+        let avg = gaps.reduce(0, +) / Double(gaps.count)
+        store.settings.bpm = min(300, max(30, (60 / avg).rounded()))
+    }
+}
+
+/// « A R P È G E » avec une balise qui pulse en lecture.
+struct Logo: View {
+    let playing: Bool
+    @Local private var pulse = false
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Circle()
+                .fill(Theme.accent)
+                .frame(width: 9, height: 9)
+                .shadow(color: Theme.accent, radius: playing ? (pulse ? 8 : 2) : 0)
+                .opacity(playing ? (pulse ? 1 : 0.5) : 0.3)
+                .animation(playing ? .easeInOut(duration: 0.5).repeatForever() : .default, value: pulse)
+                .onAppear { pulse = true }
+            HStack(spacing: 0) {
+                Text("A R P ").foregroundStyle(Theme.ink)
+                Text("È").foregroundStyle(Theme.accent)
+                Text(" G E").foregroundStyle(Theme.ink)
+            }
+            .font(Theme.mono(17, .bold))
+        }
+    }
+}
+
+/// La touche tenue et la transposition qu'elle applique.
+struct RootDisplay: View {
+    @ObservedObject var store: Store
+    @ObservedObject var live: Live
+
+    var body: some View {
+        let t = live.root - store.settings.refNote
+        HStack(spacing: 14) {
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(Theme.spaced("touche")).font(Theme.mono(8, .bold)).foregroundStyle(Theme.muted)
+                Text(NoteName.name(live.root))
+                    .font(Theme.mono(20, .bold))
+                    .foregroundStyle(live.held.isEmpty ? Theme.ink : Theme.accent)
+            }
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(Theme.spaced("transpo")).font(Theme.mono(8, .bold)).foregroundStyle(Theme.muted)
+                Text(t == 0 ? "±0" : String(format: "%+d", t))
+                    .font(Theme.mono(20, .bold))
+                    .foregroundStyle(Theme.ink)
+            }
+            if store.settings.octaves > 1 {
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(Theme.spaced("oct")).font(Theme.mono(8, .bold)).foregroundStyle(Theme.muted)
+                    Text("\(live.octave + 1)/\(store.settings.octaves)")
+                        .font(Theme.mono(20, .bold))
+                        .foregroundStyle(Theme.ink)
+                }
+            }
+        }
+        .frame(minWidth: 180, alignment: .trailing)
+    }
+}
+
+// MARK: - Motifs
+
+struct PatternBar: View {
+    @ObservedObject var store: Store
+
+    var body: some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 6) {
+                ForEach(0..<store.patterns.count, id: \.self) { i in
+                    let on = i == store.settings.current
+                    Button(action: { store.settings.current = i }) {
+                        HStack(spacing: 6) {
+                            Text(String(UnicodeScalar(65 + i)!)).font(Theme.mono(11, .bold))
+                            Text(store.patterns[i].name).font(Theme.mono(10)).lineLimit(1)
+                        }
+                    }
+                    .buttonStyle(ArpButtonStyle(active: on, compact: true))
+                    .help("Motif \(String(UnicodeScalar(65 + i)!)) — touches 1 à 8 de la rangée des chiffres")
+                }
+                Spacer()
+            }
+            HStack(spacing: 8) {
+                TextField("Nom", text: Binding(get: { store.current.name },
+                                               set: { store.current.name = $0 }))
+                    .textFieldStyle(.plain)
+                    .font(Theme.mono(13, .bold))
+                    .foregroundStyle(Theme.ink)
+                    .frame(width: 150)
+                    .padding(.horizontal, 6)
+                    .frame(height: 24)
+                    .background(RoundedRectangle(cornerRadius: 4).fill(Theme.panel))
+                    .overlay(RoundedRectangle(cornerRadius: 4).stroke(Theme.line))
+
+                Label2(text: "pas", width: 26)
+                DragNumber(value: Binding(get: { Double(store.current.length) },
+                                          set: { store.current.length = Int($0) }),
+                           range: 1...Double(Pattern.maxSteps), size: 14)
+
+                Spacer()
+                Group {
+                    Button("◀") { store.shift(-1) }.help("Décaler à gauche")
+                    Button("▶") { store.shift(1) }.help("Décaler à droite")
+                    Button("−1") { store.transpose(-1) }.help("Descendre d'un demi-ton")
+                    Button("+1") { store.transpose(1) }.help("Monter d'un demi-ton")
+                    Button("Hasard") { store.randomize() }.help("Motif aléatoire (penta mineure)")
+                    Button("Effacer") { store.clear() }
+                    Button("Copier") { store.copy() }
+                    Button("Coller") { store.paste() }.disabled(store.clipboard == nil)
+                    Button("↺") { store.resetPattern() }.help("Revenir au motif d'origine")
+                }
+                .buttonStyle(ArpButtonStyle(compact: true))
+            }
+        }
+    }
+}
+
+struct KeyboardHint: View {
+    @ObservedObject var store: Store
+    @ObservedObject var live: Live
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Text(Theme.spaced("clavier"))
+                .font(Theme.mono(8, .bold)).foregroundStyle(Theme.accent)
+            Text("Q S D F G H J K L M = blanches · Z E T Y U O P = noires · W / X = octave (\(NoteName.name(12 * (store.kbOctave + 2)))) · espace = lecture")
+                .font(Theme.mono(9))
+                .foregroundStyle(Theme.muted)
+                .lineLimit(1)
+            Spacer()
+            if store.settings.mode == .latch && !live.held.isEmpty {
+                Button("Libérer") { store.seq.releaseAll() }
+                    .buttonStyle(ArpButtonStyle(compact: true))
+            }
+        }
+    }
+}
+
+// MARK: - Panneau de droite
+
+struct SidePanel: View {
+    @ObservedObject var store: Store
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                SectionHeader(title: "jeu")
+                HStack { Label2(text: "sens"); Seg(options: Direction.allCases, value: $store.settings.direction,
+                                                    label: { $0.rawValue }, help: { $0.label }) }
+                HStack { Label2(text: "octaves"); Seg(options: [1, 2, 3, 4], value: $store.settings.octaves,
+                                                       label: { "\($0)" }) }
+                ArpSlider(label: "swing", value: $store.settings.swing)
+                HStack {
+                    Label2(text: "relance")
+                    Seg(options: [true, false], value: $store.settings.retrig,
+                        label: { $0 ? "Oui" : "Non" },
+                        help: { $0 ? "Chaque nouvelle touche repart du pas 1" : "La séquence continue, seule la hauteur change" })
+                }
+                HStack {
+                    Label2(text: "neutre")
+                    ArpMenu(title: NoteName.name(store.settings.refNote),
+                            items: (36...84).map { n in (NoteName.name(n), { store.settings.refNote = n }) },
+                            selected: NoteName.name(store.settings.refNote))
+                }
+                .help("La touche qui joue le motif tel qu'il est écrit (aucune transposition)")
+
+                SectionHeader(title: "son interne")
+                HStack {
+                    Label2(text: "synthé")
+                    Seg(options: [true, false], value: $store.settings.synthOn, label: { $0 ? "Actif" : "Muet" })
+                }
+                HStack {
+                    Label2(text: "timbre")
+                    ArpMenu(title: Presets.programs.first { $0.0 == store.settings.program }?.1 ?? "GM \(store.settings.program)",
+                            items: Presets.programs.map { p in (p.1, { store.settings.program = p.0 }) },
+                            selected: Presets.programs.first { $0.0 == store.settings.program }?.1)
+                }
+                ArpSlider(label: "volume", value: $store.settings.volume)
+                ArpSlider(label: "réverbe", value: $store.settings.reverb)
+
+                SectionHeader(title: "midi")
+                HStack {
+                    Label2(text: "entrée")
+                    ArpMenu(title: store.settings.midiIn.isEmpty ? "Toutes les sources" : store.settings.midiIn,
+                            items: [("Toutes les sources", { store.settings.midiIn = "" })]
+                                + store.sources.map { s in (s, { store.settings.midiIn = s }) },
+                            selected: store.settings.midiIn.isEmpty ? "Toutes les sources" : store.settings.midiIn)
+                }
+                HStack {
+                    Label2(text: "canal in")
+                    ArpMenu(title: store.settings.inChannel == 0 ? "Tous" : "\(store.settings.inChannel)",
+                            items: [("Tous", { store.settings.inChannel = 0 })]
+                                + (1...16).map { c in ("\(c)", { store.settings.inChannel = c }) })
+                }
+                HStack {
+                    Label2(text: "sortie")
+                    ArpMenu(title: store.settings.midiOut.isEmpty ? "Port virtuel seul" : store.settings.midiOut,
+                            items: [("Port virtuel seul", { store.settings.midiOut = "" })]
+                                + store.destinations.map { d in (d, { store.settings.midiOut = d }) },
+                            selected: store.settings.midiOut.isEmpty ? "Port virtuel seul" : store.settings.midiOut)
+                }
+                HStack {
+                    Label2(text: "canal out")
+                    ArpMenu(title: "\(store.settings.outChannel)",
+                            items: (1...16).map { c in ("\(c)", { store.settings.outChannel = c }) })
+                }
+                Text("Le port virtuel « Arpège » apparaît comme entrée MIDI dans Logic, Ableton, etc.")
+                    .font(Theme.mono(9))
+                    .foregroundStyle(Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Rafraîchir les ports") { store.refreshPorts() }
+                    .buttonStyle(ArpButtonStyle(compact: true))
+
+                SectionHeader(title: "astuce")
+                Text("Clique dans la grille pour poser une note, reclique pour éteindre le pas, glisse pour peindre. Joue une touche : tout le motif suit.")
+                    .font(Theme.mono(9))
+                    .foregroundStyle(Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(14)
+        }
+        .background(Color(hex: 0x0D0D0D))
+    }
+}

@@ -1,0 +1,221 @@
+import AppKit
+import Combine
+import SwiftUI
+
+/// État vivant, rafraîchi à chaque pas : séparé du Store pour que la lecture
+/// ne redessine que la grille et le clavier.
+final class Live: ObservableObject {
+    @Published var step = -1
+    @Published var sounding: Int?
+    @Published var root = 60
+    @Published var octave = 0
+    @Published var playing = false
+    @Published var held: [Int] = []
+}
+
+final class Store: ObservableObject {
+    @Published var patterns: [Pattern] { didSet { changed() } }
+    @Published var settings: Settings { didSet { changed(old: oldValue) } }
+    @Published var sources: [String] = []
+    @Published var destinations: [String] = []
+    @Published var kbOctave = 3            // clavier de l'ordi : Do 3 sur la touche Q
+    @Published var clipboard: Pattern?
+
+    let live = Live()
+    let midi = MIDIIO()
+    let synth = Synth()
+    let seq: Sequencer
+
+    private var saveWork: DispatchWorkItem?
+    private var keyMonitor: Any?
+    private var kbDown: [UInt16: Int] = [:]
+
+    init() {
+        let saved = Storage.load()
+        var pats = saved?.patterns ?? Presets.patterns
+        while pats.count < Presets.patterns.count { pats.append(Presets.patterns[pats.count]) }
+        let set = saved?.settings ?? Settings()
+        patterns = pats
+        settings = set
+        seq = Sequencer(pattern: pats[min(set.current, pats.count - 1)], settings: set, midi: midi, synth: synth)
+        live.root = set.refNote
+
+        seq.onTick = { [weak live] t in
+            guard let live else { return }
+            live.step = t.step
+            live.sounding = t.note
+            live.root = t.root
+            live.octave = t.octave
+        }
+        seq.onState = { [weak live] playing, held, root in
+            guard let live else { return }
+            live.playing = playing
+            live.held = held
+            live.root = root
+            if !playing { live.step = -1; live.sounding = nil }
+        }
+        midi.onMessage = { [weak self] status, d1, d2 in self?.midiIn(status, d1, d2) }
+        midi.onSetupChanged = { [weak self] in self?.refreshPorts() }
+
+        synth.setProgram(set.program)
+        synth.setVolume(set.volume)
+        synth.setReverb(set.reverb)
+        refreshPorts()
+        installKeyboard()
+    }
+
+    var current: Pattern {
+        get { patterns[settings.current] }
+        set { patterns[settings.current] = newValue }
+    }
+
+    // MARK: - Changements
+
+    private func changed(old: Settings? = nil) {
+        seq.update(pattern: patterns[settings.current], settings: settings)
+        if let old {
+            if old.program != settings.program { synth.setProgram(settings.program) }
+            if old.volume != settings.volume { synth.setVolume(settings.volume) }
+            if old.reverb != settings.reverb { synth.setReverb(settings.reverb) }
+            if old.midiIn != settings.midiIn { midi.listen(to: settings.midiIn) }
+            if old.midiOut != settings.midiOut { midi.sendTo(settings.midiOut) }
+            if old.synthOn && !settings.synthOn { synth.allOff() }
+        }
+        saveWork?.cancel()
+        let w = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            Storage.save(SavedState(settings: self.settings, patterns: self.patterns))
+        }
+        saveWork = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: w)
+    }
+
+    func saveNow() {
+        saveWork?.cancel()
+        Storage.save(SavedState(settings: settings, patterns: patterns))
+    }
+
+    func refreshPorts() {
+        sources = MIDIIO.sources().map(\.name)
+        destinations = MIDIIO.destinations().map(\.name)
+        midi.listen(to: settings.midiIn)
+        midi.sendTo(settings.midiOut)
+    }
+
+    // MARK: - Entrée MIDI
+
+    private func midiIn(_ status: UInt8, _ d1: UInt8, _ d2: UInt8) {
+        let kind = status & 0xF0, ch = Int(status & 0x0F) + 1
+        let want = settings.inChannel
+        if want != 0 && want != ch { return }
+        if kind == 0x90 && d2 > 0 { seq.keyDown(Int(d1)) }
+        else if kind == 0x80 || (kind == 0x90 && d2 == 0) { seq.keyUp(Int(d1)) }
+    }
+
+    // MARK: - Clavier de l'ordinateur (positions physiques, AZERTY ou QWERTY)
+
+    /// Rangée du milieu = touches blanches, rangée du haut = noires.
+    /// En AZERTY : Q S D F G H J K L M  /  Z E  T Y U  O P   — W / X = octave.
+    private static let keyMap: [UInt16: Int] = [
+        0: 0, 13: 1, 1: 2, 14: 3, 2: 4, 3: 5, 17: 6, 5: 7, 16: 8, 4: 9, 32: 10, 38: 11,
+        40: 12, 31: 13, 37: 14, 35: 15, 41: 16,
+    ]
+
+    /// Rangée des chiffres 1 … 8 = motifs A … H.
+    private static let patternKeys: [UInt16] = [18, 19, 20, 21, 23, 22, 26, 28]
+
+    private func installKeyboard() {
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp]) { [weak self] e in
+            guard let self else { return e }
+            if NSApp.keyWindow?.firstResponder is NSText { return e }   // on tape dans un champ
+            if e.modifierFlags.contains(.command) { return e }
+            return self.handleKey(e) ? nil : e
+        }
+    }
+
+    private func handleKey(_ e: NSEvent) -> Bool {
+        let down = e.type == .keyDown
+        switch e.keyCode {
+        case 49:  // espace
+            if down && !e.isARepeat { seq.toggle() }
+            return true
+        case 6:   // W (AZERTY) / Z (QWERTY)
+            if down { kbOctave = max(0, kbOctave - 1) }
+            return true
+        case 7:   // X
+            if down { kbOctave = min(7, kbOctave + 1) }
+            return true
+        default:
+            break
+        }
+        if let i = Store.patternKeys.firstIndex(of: e.keyCode) {
+            if down && i < patterns.count { settings.current = i }
+            return true
+        }
+        guard let off = Store.keyMap[e.keyCode] else { return false }
+        if down {
+            if e.isARepeat { return true }
+            let n = 12 * (kbOctave + 2) + off
+            kbDown[e.keyCode] = n
+            seq.keyDown(n)
+        } else if let n = kbDown.removeValue(forKey: e.keyCode) {
+            seq.keyUp(n)
+        }
+        return true
+    }
+
+    // MARK: - Édition du motif
+
+    func setStep(_ i: Int, _ f: (inout Step) -> Void) {
+        var p = current
+        f(&p.steps[i])
+        current = p
+    }
+
+    func clear() {
+        var p = current
+        for i in p.steps.indices { p.steps[i] = Step(on: false) }
+        p.steps[0].on = true
+        current = p
+    }
+
+    func randomize() {
+        let scale = [-12, -9, -7, -5, -2, 0, 0, 3, 5, 7, 7, 10, 12]  // pentatonique mineure
+        var p = current
+        for i in 0..<p.length {
+            p.steps[i].on = i == 0 || Double.random(in: 0...1) < 0.8
+            p.steps[i].note = scale.randomElement()!
+            p.steps[i].vel = i % 4 == 0 ? 118 : Int.random(in: 60...105)
+            p.steps[i].gate = [0.25, 0.4, 0.5, 0.7].randomElement()!
+        }
+        current = p
+    }
+
+    func shift(_ d: Int) {
+        var p = current
+        let n = p.length
+        let head = Array(p.steps[0..<n])
+        for i in 0..<n { p.steps[i] = head[((i - d) % n + n) % n] }
+        current = p
+    }
+
+    func transpose(_ d: Int) {
+        var p = current
+        for i in p.steps.indices {
+            p.steps[i].note = min(Pattern.range.upperBound, max(Pattern.range.lowerBound, p.steps[i].note + d))
+        }
+        current = p
+    }
+
+    func copy() { clipboard = current }
+
+    func paste() {
+        guard var c = clipboard else { return }
+        c.name = current.name
+        current = c
+    }
+
+    func resetPattern() {
+        current = Presets.patterns[settings.current]
+    }
+}
