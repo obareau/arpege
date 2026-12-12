@@ -2,6 +2,8 @@
 
 **Séquenceur arpégiateur pour macOS** : tu dessines un motif, tu joues une touche, tout le motif suit.
 
+**144 motifs prêts à jouer en 18 styles**, un mode accord à 24 ordres de jeu, et tes propres motifs dans la bibliothèque.
+
 ![Arpège en lecture](docs/screenshot.png)
 
 App native SwiftUI pour macOS 13 (Ventura) et plus récent, sur Apple Silicon comme sur Intel. Elle a un son intégré, sort en MIDI et se joue au clavier MIDI, à la souris ou au clavier de l'ordinateur.
@@ -10,21 +12,47 @@ App native SwiftUI pour macOS 13 (Ventura) et plus récent, sur Apple Silicon co
 
 **[Dernière version](https://github.com/obareau/arpege/releases/latest)** : décompresser le zip, glisser **Arpège.app** dans Applications, puis au premier lancement faire clic droit → **Ouvrir**.
 
-## Ce qu'elle fait
+## 144 motifs prêts à jouer
 
-### Un motif, transposé par la touche
+![La bibliothèque : 144 motifs en 18 styles](docs/bibliotheque.png)
 
-- **Motif de 1 à 32 pas** : chaque pas est une note placée entre −12 et +12 demi-tons de la touche jouée.
-- **Transposition à la touche** : la dernière touche tenue donne la tonalité. Les noms de notes de la grille changent pour montrer ce qui sonne vraiment. La touche « neutre », Do 3 par défaut, joue le motif tel qu'il est écrit.
-- **Deux modes** :
-  - **Maintien** : le motif continue quand on lâche la touche.
-  - **Touche** : le motif ne joue que tant qu'une touche est enfoncée.
-  - Avec l'option **relance**, chaque nouvelle touche fait repartir le motif au pas 1.
-- **Réglages de lecture** : tempo (avec TAP), division (1/4, 1/8, 1/8T, 1/16, 1/16T, 1/32), swing, sens (avant, arrière, aller-retour, hasard), répétition sur 1 à 4 octaves.
-- **8 emplacements de motifs** (A à H), à remplir depuis la bibliothèque.
-- **Outils sur le motif** : décaler, transposer d'un demi-ton, motif au hasard, effacer, copier-coller, revenir au motif d'origine.
+Arpège n'arrive pas vide. Le bouton **BIBLIOTHÈQUE** ouvre **144 motifs écrits à la main, rangés en 18 styles**, de la disco de Munich au dub techno, en passant par l'école de Berlin, l'acid, le krautrock, le minimalisme, la chiptune et l'univers Robōtariis.
 
-### Motifs perso dans la bibliothèque
+Un clic, et le motif joue : notes, rythme, tempo, division, timbre, tout est réglé. Tu touches une note du clavier, il suit.
+
+| Style | L'esprit | Les motifs |
+|---|---|---|
+| **Classiques** | Les 8 motifs de départ | Montée · Mineur · Octaves · Berlin · Trance · Ritournelle · Basse · Vide |
+| **Disco de Munich** | Basses en octaves qui galopent, à la Giorgio Moroder | Munich 77 · Amour électrique · Basse galopante · Boule à facettes · Nuit sur la piste · Séquenceur Moog · Hi-NRG · Disco cosmique |
+| **Robots de Düsseldorf** | Mécanique, sec, minimal, à la Kraftwerk | Autoroute · Calculette · Homme-machine · Rail d'acier · Ondes courtes · Salle des calculs · Mannequin · Néon |
+| **École de Berlin** | Longues séquences hypnotiques, Tangerine Dream, Klaus Schulze | Nuit de Berlin · Spirale · Sablier · Moog modulaire · Dérive · Horizon · Cristal noir · Câbles |
+| **Ambient sombre** | Lent, lié, glissé, plein de vide | Crypte · Brume · Abysse · Cathédrale vide · Lune noire · Signal perdu · Cendres · Rituel |
+| **Trance** | Arpèges euphoriques, contretemps, montées | Lever de soleil · Euphorie · Contretemps · Hymne · Supersaw · Goa · Pluie d'étoiles · Montée du drop |
+| **Electro** | Electro-funk de Detroit, EBM, syncopes et rafales | Planète funk · Basse de Detroit · Robot-funk · EBM · Aquatique · Vocodeur · Breakdance · Industrie |
+| **Acid** | Glissandos et accents façon 303 | Acide n°1 · Squelch · Chicago · Résonance · Spirale acide · 303 nocturne · Rave 89 · Bouillon |
+| **Cosmique** | Synthés de l'espace, à la Jean-Michel Jarre et Vangelis | Orbite · Laser · Planétarium · Aurore boréale · Station spatiale · Pulsar · Nébuleuse · Comète |
+| **Italo disco** | Basses en octaves, mélodies chantantes, Milan et la Riviera | Ligne italo · Riviera · Cœur de vinyle · Nuit à Milan · Mélodie en vitrine · Doubles croches · Après minuit · Lumières de la ville |
+| **Synthwave** | Les années 80 revues de nuit : néon, cassette, autoroute violette | Néon rouge · Coucher de soleil rétro · Course de nuit · Cassette · VHS · Détective · Grille laser · Générique 1986 |
+| **Motorik** | Le battement krautrock qui avance sans jamais s'arrêter | Route motorik · Ligne d'horizon · Ville nouvelle · Harmonie · Grappe · Forêt noire · Kosmische · Tunnel |
+| **Minimalisme** | Boucles courtes et longueurs impaires, à la Reich, Glass et Riley | Phase · Orgue en triolets · Motifs en do · Cinq contre quatre · Sept contre huit · Pulsation · Additif · Bourdon |
+| **Techno hypnotique** | Une idée, répétée jusqu'à la transe, sous les stroboscopes | Hangar · Boucle infinie · Stroboscope · Sous-sol · Fer · Béton · Heure de pointe · Aube grise |
+| **Modulaire** | Côte ouest et Eurorack : hasard, triggers, glissés de tension | Côte ouest · Huit pas · Horloge divisée · Échantillonneur-bloqueur · Cloches de métal · Cascade de triggers · LFO sur la hauteur · Patch du café |
+| **Chiptune** | Consoles 8 bits : arpèges éclair et carrés qui piquent | Niveau 1 · Boss final · Bonus · Donjon · Accord éclair · Écran titre · Plateformes · Partie terminée |
+| **Dub techno** | Accords courts, échos, et beaucoup d'air entre les notes | Bassin d'écho · Profondeur · Brume de quai · Station dub · Gouttes · Chaleur · Fréquence fantôme · Contretemps seul |
+| **Robōtariis** | Usines endormies, signaux perdus, gammes japonaises | Signal Robōtariis · Usine endormie · Rouille et néons · Hirajōshi mécanique · Radio pirate · Pas de géant · Circuit imprimé · Dernière transmission |
+
+**Ce qu'ils ont dans le ventre** : chaque motif se sert de ce qu'un pas sait faire. Accents et notes douces, notes liées, glissandos façon 303, rafales, notes qui ne jouent qu'une fois sur deux ou sur quatre. Certains ont des longueurs impaires (3, 5, 7, 11, 13, 15 pas) qui se décalent sur la mesure à chaque tour.
+
+**Pour s'en servir** :
+
+- Un clic charge le motif dans l'emplacement affiché. En lecture, on l'entend tout de suite, et on peut passer d'un motif à l'autre sans fermer la fenêtre.
+- Chaque motif a un aperçu, une description, sa longueur, sa division, son tempo et son timbre.
+- **Avec tempo, division, timbre** (Oui/Non) : le style règle aussi le tempo, la division, le sens, les octaves, le swing et le timbre. Avec Non, seules les notes sont chargées. La gamme, la mesure et le MIDI ne bougent jamais.
+- **Annuler** remet le motif et les réglages d'avant.
+- Les motifs marchent aussi en **mode accord** : leur rythme et leurs accents égrènent l'accord que tu tiens.
+- Une fois chargé, un motif est à toi : modifie-le, enchaîne-le avec d'autres, exporte-le en MIDI.
+
+### Tes propres motifs
 
 Dans la bibliothèque, **＋ Enregistrer le motif** range le motif affiché parmi tes motifs :
 
@@ -37,6 +65,20 @@ Dans la bibliothèque, **＋ Enregistrer le motif** range le motif affiché parm
 **Partager** : « Exporter ce style » ou « Tout exporter » écrit un fichier `.json`. « Importer » ajoute les motifs d'un ou plusieurs fichiers, les tiens ou ceux de quelqu'un d'autre. Un motif déjà présent n'est pas importé deux fois.
 
 Les motifs perso sont rangés à part, dans `~/Library/Application Support/Arpege/motifs-perso.json` : mettre l'app à jour ne les touche pas.
+
+## Ce qu'elle fait
+
+### Un motif, transposé par la touche
+
+- **Motif de 1 à 32 pas** : chaque pas est une note placée entre −12 et +12 demi-tons de la touche jouée.
+- **Transposition à la touche** : la dernière touche tenue donne la tonalité. Les noms de notes de la grille changent pour montrer ce qui sonne vraiment. La touche « neutre », Do 3 par défaut, joue le motif tel qu'il est écrit.
+- **Deux modes** :
+  - **Maintien** : le motif continue quand on lâche la touche.
+  - **Touche** : le motif ne joue que tant qu'une touche est enfoncée.
+  - Avec l'option **relance**, chaque nouvelle touche fait repartir le motif au pas 1.
+- **Réglages de lecture** : tempo (avec TAP), division (1/4, 1/8, 1/8T, 1/16, 1/16T, 1/32), swing, sens (avant, arrière, aller-retour, hasard), répétition sur 1 à 4 octaves.
+- **8 emplacements de motifs** (A à H), à remplir depuis la [bibliothèque de 144 motifs](#144-motifs-prêts-à-jouer).
+- **Outils sur le motif** : décaler, transposer d'un demi-ton, motif au hasard, effacer, copier-coller, revenir au motif d'origine.
 
 ### Mode accord
 
@@ -66,40 +108,6 @@ Dans le panneau JEU, **mode : Accord**. Arpège égrène alors l'accord tenu au 
 - une gamme à tonique fixe ramène l'accord dans la gamme.
 
 Au clavier MIDI ou au clavier de l'ordinateur, on tient l'accord. **À la souris**, en maintien, chaque clic sur le piano ajoute la note à l'accord ou l'en retire. L'accord s'affiche en haut et s'allume sur le piano. L'export MIDI suit le mode accord, sur un tour complet de l'accord.
-
-### Bibliothèque : 144 motifs par styles
-
-![La bibliothèque, style École de Berlin](docs/bibliotheque.png)
-
-Le bouton **BIBLIOTHÈQUE** ouvre 144 motifs rangés en 18 styles :
-
-| Style | L'esprit |
-|---|---|
-| Classiques | Les 8 motifs de départ |
-| Disco de Munich | Basses en octaves qui galopent, à la Giorgio Moroder |
-| Robots de Düsseldorf | Mécanique, sec, minimal, à la Kraftwerk |
-| École de Berlin | Longues séquences hypnotiques, Tangerine Dream, Klaus Schulze |
-| Ambient sombre | Lent, lié, glissé, plein de vide |
-| Trance | Arpèges euphoriques, contretemps, montées |
-| Electro | Electro-funk de Detroit, EBM, syncopes et rafales |
-| Acid | Glissandos et accents façon 303 |
-| Cosmique | Synthés de l'espace, à la Jean-Michel Jarre et Vangelis |
-| Italo disco | Basses en octaves, mélodies chantantes, Milan et la Riviera |
-| Synthwave | Les années 80 revues de nuit : néon, cassette, autoroute violette |
-| Motorik | Le battement krautrock qui avance sans jamais s'arrêter |
-| Minimalisme | Boucles courtes et longueurs impaires, à la Reich, Glass et Riley |
-| Techno hypnotique | Une idée, répétée jusqu'à la transe, sous les stroboscopes |
-| Modulaire | Côte ouest et Eurorack : hasard, triggers, glissés de tension |
-| Chiptune | Consoles 8 bits : arpèges éclair et carrés qui piquent |
-| Dub techno | Accords courts, échos, et beaucoup d'air entre les notes |
-| Robōtariis | Usines endormies, signaux perdus, gammes japonaises |
-
-- Un clic charge le motif dans l'emplacement affiché. En lecture, on l'entend tout de suite, et on peut passer d'un motif à l'autre sans fermer la fenêtre.
-- Chaque motif a un aperçu, une description, sa longueur, sa division, son tempo et son timbre.
-- **Avec tempo, division, timbre** (Oui/Non) : le style règle aussi le tempo, la division, le sens, les octaves, le swing et le timbre. Avec Non, seules les notes sont chargées. La gamme, la mesure et le MIDI ne bougent jamais.
-- **Annuler** remet le motif et les réglages d'avant.
-
-Les motifs utilisent tout ce qu'un pas sait faire : accents, notes liées, glissandos, rafales, probabilité, et des longueurs impaires (7, 11, 13, 15 pas) qui se décalent sur la mesure.
 
 ### Chaque pas a sa vie
 
