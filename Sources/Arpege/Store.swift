@@ -211,6 +211,8 @@ final class Store: ObservableObject {
             p.steps[i].note = scale.randomElement()!
             p.steps[i].vel = i % 4 == 0 ? 118 : Int.random(in: 60...105)
             p.steps[i].gate = [0.25, 0.4, 0.5, 0.7].randomElement()!
+            p.steps[i].prob = i == 0 || Double.random(in: 0...1) < 0.75 ? 1 : [0.5, 0.75].randomElement()!
+            p.steps[i].ratchet = Double.random(in: 0...1) < 0.12 ? [2, 3].randomElement()! : 1
         }
         current = p
     }

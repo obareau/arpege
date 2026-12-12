@@ -6,6 +6,25 @@ struct Step: Codable, Equatable {
     var note: Int = 0          // -12 … +12, relatif à la touche
     var vel: Int = 100         // 1 … 127
     var gate: Double = 0.5     // 0.05 … 1 (1 = lié)
+    var prob: Double = 1       // 0 … 1 : chance que le pas joue à chaque passage
+    var ratchet: Int = 1       // 1 … 4 : notes en rafale dans le pas
+
+    static let maxRatchet = 4
+
+    init(on: Bool = true, note: Int = 0, vel: Int = 100, gate: Double = 0.5, prob: Double = 1, ratchet: Int = 1) {
+        self.on = on; self.note = note; self.vel = vel; self.gate = gate; self.prob = prob; self.ratchet = ratchet
+    }
+
+    /// Décodage tolérant : les motifs des versions antérieures n'ont ni prob ni ratchet.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        on = (try? c.decodeIfPresent(Bool.self, forKey: .on)) ?? true
+        note = (try? c.decodeIfPresent(Int.self, forKey: .note)) ?? 0
+        vel = (try? c.decodeIfPresent(Int.self, forKey: .vel)) ?? 100
+        gate = (try? c.decodeIfPresent(Double.self, forKey: .gate)) ?? 0.5
+        prob = (try? c.decodeIfPresent(Double.self, forKey: .prob)) ?? 1
+        ratchet = (try? c.decodeIfPresent(Int.self, forKey: .ratchet)) ?? 1
+    }
 }
 
 struct Pattern: Codable, Equatable {

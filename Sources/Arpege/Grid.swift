@@ -105,8 +105,25 @@ struct SequenceGrid: View {
                               height: max(2, rowH - 3))
             let path = Path(roundedRect: cell, cornerRadius: min(4, rowH / 3))
             if s.on {
-                let a = 0.4 + 0.6 * Double(s.vel) / 127
-                ctx.fill(path, with: .color(Theme.accent.opacity(a)))
+                // Opacité = vélocité × probabilité ; un pas incertain a un contour pointillé.
+                let a = (0.4 + 0.6 * Double(s.vel) / 127) * (0.3 + 0.7 * s.prob)
+                let rt = max(1, min(Step.maxRatchet, s.ratchet))
+                if rt == 1 {
+                    ctx.fill(path, with: .color(Theme.accent.opacity(a)))
+                } else {
+                    // Ratchet : la cellule est découpée en autant de frappes.
+                    let pw = (colW - 4) / CGFloat(rt)
+                    for i in 0..<rt {
+                        let piece = CGRect(x: x0 + CGFloat(c) * colW + 2 + CGFloat(i) * pw, y: cell.minY,
+                                           width: max(2, pw - 2), height: cell.height)
+                        ctx.fill(Path(roundedRect: piece, cornerRadius: min(3, rowH / 3)),
+                                 with: .color(Theme.accent.opacity(a)))
+                    }
+                }
+                if s.prob < 1 {
+                    ctx.stroke(path, with: .color(Theme.accent.opacity(0.8)),
+                               style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
+                }
                 if c == live.step && live.playing {
                     ctx.stroke(path, with: .color(Theme.ink), lineWidth: 1.5)
                     var glow = ctx
@@ -127,6 +144,10 @@ struct StepLane: View {
     let title: String
     let value: (Step) -> Double                  // 0 … 1
     let set: (inout Step, Double) -> Void
+    /// Valeur discrète (ratchet) : dessinée en petits blocs côte à côte.
+    var segments: Int? = nil
+    /// Texte affiché dans la colonne quand la valeur n'est pas celle par défaut.
+    var caption: ((Step) -> String?)? = nil
 
     var body: some View {
         GeometryReader { g in
@@ -141,12 +162,28 @@ struct StepLane: View {
                 for c in 0..<p.length {
                     let s = p.steps[c]
                     let v = value(s)
-                    let h = max(2, (size.height - 4) * v)
-                    let r = CGRect(x: x0 + CGFloat(c) * colW + 3, y: size.height - 2 - h,
-                                   width: max(2, colW - 6), height: h)
                     let color = s.on ? (c == live.step && live.playing ? Theme.ink : Theme.accent.opacity(0.75))
                                      : Theme.dim.opacity(0.6)
-                    ctx.fill(Path(roundedRect: r, cornerRadius: 2), with: .color(color))
+                    if let seg = segments {
+                        let n = Int((v * Double(seg - 1)).rounded()) + 1
+                        let w = min(10, (colW - 6) / CGFloat(seg) - 2)
+                        let total = CGFloat(n) * (w + 2) - 2
+                        let left = x0 + CGFloat(c) * colW + (colW - total) / 2
+                        let h = (size.height - 8) * (0.35 + 0.65 * CGFloat(n - 1) / CGFloat(max(1, seg - 1)))
+                        for i in 0..<n {
+                            let r = CGRect(x: left + CGFloat(i) * (w + 2), y: size.height - 4 - h, width: w, height: h)
+                            ctx.fill(Path(roundedRect: r, cornerRadius: 1.5), with: .color(color))
+                        }
+                    } else {
+                        let h = max(2, (size.height - 4) * v)
+                        let r = CGRect(x: x0 + CGFloat(c) * colW + 3, y: size.height - 2 - h,
+                                       width: max(2, colW - 6), height: h)
+                        ctx.fill(Path(roundedRect: r, cornerRadius: 2), with: .color(color))
+                    }
+                    if let t = caption?(s), colW > 26 {
+                        ctx.draw(Text(t).font(Theme.mono(8, .bold)).foregroundColor(Theme.ink),
+                                 at: CGPoint(x: x0 + CGFloat(c) * colW + colW / 2, y: 7))
+                    }
                     if c % 4 == 0 {
                         ctx.fill(Path(CGRect(x: x0 + CGFloat(c) * colW, y: 0, width: 1, height: size.height)),
                                  with: .color(Theme.line))
@@ -158,7 +195,8 @@ struct StepLane: View {
                 Focus.clear()
                 let col = Int((v.location.x - x0) / colW)
                 guard col >= 0, col < p.length else { return }
-                let f = min(1, max(0, 1 - (v.location.y - 2) / (g.size.height - 4)))
+                var f = min(1, max(0, 1 - (v.location.y - 2) / (g.size.height - 4)))
+                if let seg = segments { f = (f * Double(seg - 1)).rounded() / Double(seg - 1) }
                 store.setStep(col) { set(&$0, f) }
             })
         }

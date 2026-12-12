@@ -11,15 +11,28 @@ struct ContentView: View {
                 VStack(spacing: 10) {
                     PatternBar(store: store)
                     SequenceGrid(store: store, live: store.live)
-                        .frame(minHeight: 300)
+                        .frame(minHeight: 250)
                     StepLane(store: store, live: store.live, title: "vél",
                              value: { Double($0.vel) / 127 },
                              set: { s, f in s.vel = max(1, Int((f * 127).rounded())) })
-                        .frame(height: 54)
+                        .frame(height: 46)
                     StepLane(store: store, live: store.live, title: "durée",
                              value: { $0.gate },
                              set: { s, f in s.gate = max(0.05, f) })
-                        .frame(height: 40)
+                        .frame(height: 32)
+                    StepLane(store: store, live: store.live, title: "proba",
+                             value: { $0.prob },
+                             set: { s, f in s.prob = (f * 20).rounded() / 20 },
+                             caption: { $0.prob < 1 ? "\(Int(($0.prob * 100).rounded()))%" : nil })
+                        .frame(height: 32)
+                        .help("Chance que le pas joue à chaque passage (glisser vers le bas pour la baisser)")
+                    StepLane(store: store, live: store.live, title: "rafale",
+                             value: { Double($0.ratchet - 1) / Double(Step.maxRatchet - 1) },
+                             set: { s, f in s.ratchet = 1 + Int((f * Double(Step.maxRatchet - 1)).rounded()) },
+                             segments: Step.maxRatchet,
+                             caption: { $0.ratchet > 1 ? "×\($0.ratchet)" : nil })
+                        .frame(height: 32)
+                        .help("Ratchet : nombre de notes en rafale dans le pas (1 à 4)")
                     KeyboardHint(store: store, live: store.live)
                     PianoView(store: store, live: store.live)
                         .frame(height: 92)

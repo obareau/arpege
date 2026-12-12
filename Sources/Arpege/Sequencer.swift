@@ -26,6 +26,8 @@ final class Sequencer {
     private var pos = 0, pingDir = 1, oct = 0, count = 0
     private var nextTime: UInt64 = 0
     private var offs: [(t: UInt64, note: Int, ch: Int)] = []
+    /// Notes à venir à l'intérieur d'un pas (ratchets).
+    private var ons: [(t: UInt64, note: Int, vel: Int, ch: Int, len: Double)] = []
 
     // Horloge externe
     private var tickCount = 0
@@ -262,6 +264,13 @@ final class Sequencer {
                     for o in due { noteOff(o.note, o.ch) }
                 }
             }
+            if !ons.isEmpty {
+                let due = ons.filter { $0.t <= now }
+                if !due.isEmpty {
+                    ons.removeAll { $0.t <= now }
+                    for o in due { strike(o.note, o.vel, o.ch, at: now, length: o.len) }
+                }
+            }
             if sendingClock {
                 let period = Sequencer.ticks(60.0 / max(20, s.bpm) / 24)
                 var sent = 0
@@ -276,6 +285,7 @@ final class Sequencer {
             var wake = min(nextTime, now + quantum)
             if sendingClock { wake = min(wake, clockNext) }
             if let first = offs.map({ $0.t }).min() { wake = min(wake, first) }
+            if let first = ons.map({ $0.t }).min() { wake = min(wake, first) }
             lock.unlock()
             mach_wait_until(wake)
         }
@@ -300,16 +310,22 @@ final class Sequencer {
         let idx = pos
         let step = pattern.steps[idx]
         var sounded: Int?
-        if step.on {
+        // Probabilité : le pas peut se taire à ce passage.
+        if step.on && (step.prob >= 1 || Double.random(in: 0..<1) < step.prob) {
             let n = noteFor(step.note + oct * 12)
-            // Même hauteur encore tenue : on la coupe avant de la rejouer.
-            if let i = offs.firstIndex(where: { $0.note == n }) {
-                noteOff(n, offs[i].ch)
-                offs.remove(at: i)
+            let r = max(1, min(Step.maxRatchet, step.ratchet))
+            if r == 1 {
+                strike(n, step.vel, s.outChannel, at: now,
+                       length: step.gate >= 0.99 ? dur * 1.02 : dur * step.gate)
+            } else {
+                // Ratchet : r frappes régulières dans le pas, chacune bien détachée.
+                let sub = dur / Double(r)
+                let length = sub * min(step.gate, 0.85)
+                strike(n, step.vel, s.outChannel, at: now, length: length)
+                for i in 1..<r {
+                    ons.append((now + Sequencer.ticks(sub * Double(i)), n, step.vel, s.outChannel, length))
+                }
             }
-            noteOn(n, step.vel, s.outChannel)
-            let length = step.gate >= 0.99 ? dur * 1.02 : dur * step.gate
-            offs.append((now + Sequencer.ticks(length), n, s.outChannel))
             sounded = n
         }
 
@@ -351,6 +367,17 @@ final class Sequencer {
 
     private func clampNote(_ n: Int) -> Int { min(127, max(0, n)) }
 
+    /// Joue une note et programme sa fin (verrou tenu).
+    private func strike(_ n: Int, _ vel: Int, _ ch: Int, at t: UInt64, length: Double) {
+        // Même hauteur encore tenue : on la coupe avant de la rejouer.
+        if let i = offs.firstIndex(where: { $0.note == n }) {
+            noteOff(n, offs[i].ch)
+            offs.remove(at: i)
+        }
+        noteOn(n, vel, ch)
+        offs.append((t + Sequencer.ticks(max(0.005, length)), n, ch))
+    }
+
     /// Note jouée pour un décalage donné : transposée, puis ramenée dans la gamme.
     private func noteFor(_ offset: Int) -> Int {
         let raw = root + offset
@@ -373,6 +400,7 @@ final class Sequencer {
         lock.lock()
         let pending = offs
         offs = []
+        ons = []
         let ch = s.outChannel
         lock.unlock()
         for o in pending { noteOff(o.note, o.ch) }

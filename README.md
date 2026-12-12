@@ -12,7 +12,10 @@ App native SwiftUI pour macOS 13 (Ventura) et plus récent, sur Apple Silicon co
 
 ## Ce qu'elle fait
 
-- **Motif de 1 à 32 pas** : chaque pas est une note placée entre −12 et +12 demi-tons de la touche jouée. Chaque pas a aussi sa force de frappe (vélocité) et sa durée.
+- **Motif de 1 à 32 pas** : chaque pas est une note placée entre −12 et +12 demi-tons de la touche jouée. Chaque pas a aussi :
+  - sa force de frappe (vélocité) et sa durée ;
+  - sa **probabilité** : la chance, de 0 à 100 %, qu'il joue à chaque passage ;
+  - son **ratchet** : 1 à 4 notes en rafale dans le pas.
 - **Transposition à la touche** : la dernière touche tenue donne la tonalité. Les noms de notes de la grille changent pour montrer ce qui sonne vraiment. La touche « neutre », Do 3 par défaut, joue le motif tel qu'il est écrit.
 - **Deux modes** :
   - **Maintien** : le motif continue quand on lâche la touche.
@@ -55,7 +58,7 @@ App native SwiftUI pour macOS 13 (Ventura) et plus récent, sur Apple Silicon co
 | Où | Quoi |
 |---|---|
 | Grille | Un clic pose la note, un second clic sur la même note éteint le pas, un glisser remplit plusieurs pas |
-| Bandes VÉL / DURÉE | Cliquer ou glisser pour régler chaque pas |
+| Bandes VÉL / DURÉE / PROBA / RAFALE | Cliquer ou glisser pour régler chaque pas. Un pas incertain a un contour pointillé sur la grille, et un ratchet découpe sa cellule en autant de frappes |
 | Nom du motif | Double-clic pour renommer, Entrée ou Échap pour valider |
 | Piano à l'écran | Jouer à la souris (on peut glisser d'une touche à l'autre) |
 | Clavier de l'ordi (AZERTY) | `Q S D F G H J K L M` = touches blanches · `Z E T Y U O P` = touches noires |
