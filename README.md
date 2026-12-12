@@ -39,6 +39,7 @@ App native SwiftUI pour macOS 13 (Ventura) et plus récent, sur Apple Silicon co
 |---|---|
 | Grille | Un clic pose la note, un second clic sur la même note éteint le pas, un glisser remplit plusieurs pas |
 | Bandes VÉL / DURÉE | Cliquer ou glisser pour régler chaque pas |
+| Nom du motif | Double-clic pour renommer, Entrée ou Échap pour valider |
 | Piano à l'écran | Jouer à la souris (on peut glisser d'une touche à l'autre) |
 | Clavier de l'ordi (AZERTY) | `Q S D F G H J K L M` = touches blanches · `Z E T Y U O P` = touches noires |
 | | `W` / `X` = octave −/+ · `espace` = lecture/arrêt · `1`…`8` = motifs A…H |
@@ -68,3 +69,7 @@ L'app est signée « ad hoc », sans notarisation Apple. Au premier lancement d'
 | `Store.swift` | Motifs, réglages, sauvegarde JSON, clavier de l'ordinateur |
 | `Grid.swift` | Grille, bandes de réglage par pas, piano, dessinés avec `Canvas` |
 | `ContentView.swift`, `Theme.swift` | Interface et charte (noir, orange `#F97316`, Menlo) |
+
+## Licence
+
+[MIT](LICENSE) — libre d'usage, de modification et de redistribution.

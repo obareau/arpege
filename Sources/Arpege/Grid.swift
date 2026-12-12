@@ -24,6 +24,7 @@ struct SequenceGrid: View {
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0)
                 .onChanged { v in
+                    Focus.clear()
                     let col = Int((v.location.x - Self.labelW) / colW)
                     let row = Int(v.location.y / rowH)
                     guard col >= 0, col < p.length, row >= 0, row < rows else { return }
@@ -138,6 +139,7 @@ struct StepLane: View {
             }
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0).onChanged { v in
+                Focus.clear()
                 let col = Int((v.location.x - x0) / colW)
                 guard col >= 0, col < p.length else { return }
                 let f = min(1, max(0, 1 - (v.location.y - 2) / (g.size.height - 4)))
@@ -164,6 +166,7 @@ struct PianoView: View {
                 .contentShape(Rectangle())
                 .gesture(DragGesture(minimumDistance: 0)
                     .onChanged { v in
+                        Focus.clear()
                         guard let n = note(at: v.location, size: g.size, whites: whites, ww: ww) else { return }
                         if n != mouseNote {
                             if let m = mouseNote { store.seq.keyUp(m) }

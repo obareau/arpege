@@ -127,7 +127,10 @@ final class Store: ObservableObject {
     private func installKeyboard() {
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp]) { [weak self] e in
             guard let self else { return e }
-            if NSApp.keyWindow?.firstResponder is NSText { return e }   // on tape dans un champ
+            if NSApp.keyWindow?.firstResponder is NSText {                // on tape dans un champ
+                if e.type == .keyDown && e.keyCode == 53 { Focus.clear(); return nil }   // Échap
+                return e
+            }
             if e.modifierFlags.contains(.command) { return e }
             return self.handleKey(e) ? nil : e
         }

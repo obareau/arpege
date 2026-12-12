@@ -181,16 +181,7 @@ struct PatternBar: View {
                 Spacer()
             }
             HStack(spacing: 8) {
-                TextField("Nom", text: Binding(get: { store.current.name },
-                                               set: { store.current.name = $0 }))
-                    .textFieldStyle(.plain)
-                    .font(Theme.mono(13, .bold))
-                    .foregroundStyle(Theme.ink)
-                    .frame(width: 150)
-                    .padding(.horizontal, 6)
-                    .frame(height: 24)
-                    .background(RoundedRectangle(cornerRadius: 4).fill(Theme.panel))
-                    .overlay(RoundedRectangle(cornerRadius: 4).stroke(Theme.line))
+                PatternName(store: store)
 
                 Label2(text: "pas", width: 26)
                 DragNumber(value: Binding(get: { Double(store.current.length) },
@@ -320,5 +311,51 @@ struct SidePanel: View {
             .padding(14)
         }
         .background(Color(hex: 0x0D0D0D))
+    }
+}
+
+/// Nom du motif : simple texte, modifiable seulement après un double-clic.
+/// Ainsi aucun champ ne capte le clavier de l'ordi pendant qu'on joue.
+struct PatternName: View {
+    @ObservedObject var store: Store
+    @Local private var editing = false
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        Group {
+            if editing {
+                TextField("Nom", text: Binding(get: { store.current.name },
+                                               set: { store.current.name = $0 }))
+                    .textFieldStyle(.plain)
+                    .focused($focused)
+                    .onSubmit { finish() }
+                    .onAppear { DispatchQueue.main.async { focused = true } }
+                    .onChange(of: focused) { f in if !f { editing = false } }
+                    .onExitCommand { finish() }
+            } else {
+                HStack {
+                    Text(store.current.name.isEmpty ? "Sans nom" : store.current.name)
+                        .lineLimit(1)
+                    Spacer(minLength: 4)
+                    Text("✎").font(Theme.mono(10)).foregroundStyle(Theme.dim)
+                }
+                .contentShape(Rectangle())
+                .onTapGesture(count: 2) { editing = true }
+                .help("Double-clic pour renommer")
+            }
+        }
+        .font(Theme.mono(13, .bold))
+        .foregroundStyle(Theme.ink)
+        .frame(width: 150)
+        .padding(.horizontal, 6)
+        .frame(height: 24)
+        .background(RoundedRectangle(cornerRadius: 4).fill(Theme.panel))
+        .overlay(RoundedRectangle(cornerRadius: 4).stroke(editing ? Theme.accent : Theme.line))
+    }
+
+    private func finish() {
+        focused = false
+        editing = false
+        Focus.clear()
     }
 }

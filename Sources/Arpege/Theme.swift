@@ -1,7 +1,15 @@
+import AppKit
 import SwiftUI
 
 /// Charte Robōtariis : fond #0A0A0A, blanc #F2F2F2, un seul accent orange
 /// #F97316, gris de structure #2E2E2E / #484848, Menlo partout.
+/// Rend le clavier aux notes : plus aucun champ texte n'a le focus.
+enum Focus {
+    static func clear() {
+        if NSApp.keyWindow?.firstResponder is NSText { NSApp.keyWindow?.makeFirstResponder(nil) }
+    }
+}
+
 enum Theme {
     static let bg = Color(hex: 0x0A0A0A)
     static let ink = Color(hex: 0xF2F2F2)
@@ -179,32 +187,67 @@ struct DragNumber: View {
 }
 
 /// Menu déroulant au style de l'app.
+/// Liste déroulante : un bouton qui ouvre une bulle avec les choix.
+/// (Ni `Menu` ni `Picker` : leur libellé natif se fait rogner sur macOS 13,
+/// et un menu invisible posé par-dessus ne reçoit pas les clics.)
 struct ArpMenu: View {
     let title: String
     let items: [(String, () -> Void)]
     var selected: String? = nil
+    @Local private var open = false
 
     var body: some View {
-        // Libellé dessiné par nous ; le vrai menu, invisible, est posé dessus
-        // (le libellé natif d'un Menu se fait rogner sur macOS 13).
-        HStack {
-            Text(title).font(Theme.mono(10)).foregroundStyle(Theme.ink).lineLimit(1)
-            Spacer(minLength: 4)
-            Text("▾").font(Theme.mono(10)).foregroundStyle(Theme.accent)
+        let current = selected ?? title
+        Button(action: { open.toggle() }) {
+            HStack {
+                Text(title).font(Theme.mono(10)).foregroundStyle(Theme.ink).lineLimit(1)
+                Spacer(minLength: 4)
+                Text("▾").font(Theme.mono(10)).foregroundStyle(Theme.accent)
+            }
+            .padding(.horizontal, 8)
+            .frame(maxWidth: .infinity)
+            .frame(height: 24)
+            .background(RoundedRectangle(cornerRadius: 4).fill(open ? Theme.accent.opacity(0.14) : Theme.panel))
+            .overlay(RoundedRectangle(cornerRadius: 4).stroke(open ? Theme.accent : Theme.line, lineWidth: 1))
+            .contentShape(Rectangle())
         }
-        .padding(.horizontal, 8)
-        .frame(height: 24)
-        .background(RoundedRectangle(cornerRadius: 4).fill(Theme.panel))
-        .overlay(RoundedRectangle(cornerRadius: 4).stroke(Theme.line, lineWidth: 1))
-        .overlay(
-            Menu {
-                ForEach(Array(items.enumerated()), id: \.offset) { _, it in
-                    Button(it.0 == selected ? "✓ " + it.0 : it.0, action: it.1)
+        .buttonStyle(.plain)
+        .popover(isPresented: $open, arrowEdge: .leading) {
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(Array(items.enumerated()), id: \.offset) { i, it in
+                            let on = it.0 == current
+                            Button(action: { it.1(); open = false }) {
+                                HStack(spacing: 8) {
+                                    Text(on ? "●" : " ").font(Theme.mono(9)).foregroundStyle(Theme.accent)
+                                    Text(it.0).font(Theme.mono(11, on ? .bold : .regular))
+                                        .foregroundStyle(on ? Theme.accent : Theme.ink)
+                                    Spacer(minLength: 0)
+                                }
+                                .padding(.horizontal, 10)
+                                .frame(height: 24)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(MenuRowStyle())
+                            .id(i)
+                        }
+                    }
+                    .padding(.vertical, 6)
                 }
-            } label: { Color.clear }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .opacity(0.02)
-        )
+                .frame(width: 220, height: min(CGFloat(items.count) * 24 + 12, 360))
+                .background(Theme.panel)
+                .onAppear {
+                    if let i = items.firstIndex(where: { $0.0 == current }) { proxy.scrollTo(i, anchor: .center) }
+                }
+            }
+        }
+    }
+}
+
+private struct MenuRowStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(configuration.isPressed ? Theme.accent.opacity(0.25) : Color.clear)
     }
 }

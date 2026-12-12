@@ -9,6 +9,7 @@ struct ArpegeApp: App {
     var body: some Scene {
         WindowGroup("Arpège") {
             ContentView(store: store)
+                .onAppear { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { Focus.clear() } }
                 .frame(minWidth: 1100, minHeight: 760)
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
                     store.seq.stop()
