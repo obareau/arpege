@@ -63,11 +63,28 @@ struct TopBar: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(Theme.spaced("tempo")).font(Theme.mono(8, .bold)).foregroundStyle(Theme.muted)
-                HStack(spacing: 6) {
-                    DragNumber(value: $store.settings.bpm, range: 30...300)
-                    Button("TAP") { tap() }
-                        .buttonStyle(ArpButtonStyle(compact: true))
-                        .help("Taper le tempo")
+                if store.settings.clock == .external {
+                    HStack(spacing: 8) {
+                        Text(live.extBpm.map { String(format: "%.1f", $0) } ?? "—")
+                            .font(Theme.mono(22, .bold))
+                            .foregroundStyle(live.extBpm == nil ? Theme.dim : Theme.ink)
+                            .frame(minWidth: 70, alignment: .leading)
+                        Text("EXT")
+                            .font(Theme.mono(10, .bold))
+                            .foregroundStyle(Theme.bg)
+                            .padding(.horizontal, 6).padding(.vertical, 3)
+                            .background(RoundedRectangle(cornerRadius: 3)
+                                .fill(live.extBpm == nil ? Theme.dim : Theme.accent))
+                            .help(live.extBpm == nil ? "En attente d'horloge MIDI" : "Tempo reçu par l'horloge MIDI")
+                    }
+                    .frame(height: 28)
+                } else {
+                    HStack(spacing: 6) {
+                        DragNumber(value: $store.settings.bpm, range: 30...300)
+                        Button("TAP") { tap() }
+                            .buttonStyle(ArpButtonStyle(compact: true))
+                            .help("Taper le tempo")
+                    }
                 }
             }
 
@@ -255,6 +272,9 @@ struct SidePanel: View {
                 }
                 .help("La touche qui joue le motif tel qu'il est écrit (aucune transposition)")
 
+                SectionHeader(title: "horloge midi")
+                ClockSection(store: store, live: store.live)
+
                 SectionHeader(title: "son interne")
                 HStack {
                     Label2(text: "synthé")
@@ -357,5 +377,42 @@ struct PatternName: View {
         focused = false
         editing = false
         Focus.clear()
+    }
+}
+
+struct ClockSection: View {
+    @ObservedObject var store: Store
+    @ObservedObject var live: Live
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Label2(text: "source")
+                Seg(options: ClockSource.allCases, value: $store.settings.clock,
+                    label: { $0.label }, help: { $0.help })
+            }
+            if store.settings.clock == .internal {
+                HStack {
+                    Label2(text: "envoyer")
+                    Seg(options: [true, false], value: $store.settings.sendClock,
+                        label: { $0 ? "Oui" : "Non" },
+                        help: { $0 ? "Envoie horloge + start/stop sur la sortie MIDI : les autres machines suivent Arpège"
+                                   : "Pas d'horloge envoyée" })
+                }
+            } else {
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(live.extBpm == nil ? Theme.dim : Theme.accent)
+                        .frame(width: 7, height: 7)
+                    Text(live.extBpm.map { String(format: "%.1f BPM reçus", $0) } ?? "En attente d'horloge…")
+                        .font(Theme.mono(10))
+                        .foregroundStyle(live.extBpm == nil ? Theme.muted : Theme.ink)
+                }
+                Text("Start / Stop de l'appareil maître lancent et arrêtent Arpège. Une touche jouée part sur le prochain pas. L'horloge est lue sur l'entrée MIDI choisie plus bas.")
+                    .font(Theme.mono(9))
+                    .foregroundStyle(Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 }

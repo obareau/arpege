@@ -31,6 +31,9 @@ App native SwiftUI pour macOS 13 (Ventura) et plus récent, sur Apple Silicon co
   - l'app crée un **port virtuel « Arpège »**, visible comme entrée dans Logic, MainStage, Ableton, VCV Rack… ;
   - elle peut aussi sortir directement vers un appareil ;
   - les canaux d'entrée et de sortie se filtrent.
+- **Horloge MIDI** :
+  - **externe** : Arpège suit l'horloge reçue sur l'entrée MIDI (Logic, boîte à rythmes, Digitakt…). Start, Stop et Continue le lancent, l'arrêtent ou le font reprendre, et le tempo reçu s'affiche. Une touche jouée part au prochain pas, calée sur l'horloge ;
+  - **interne** : Arpège peut envoyer son horloge (24 impulsions par noire) avec Start et Stop, pour que d'autres machines le suivent.
 - **Sauvegarde automatique** dans `~/Library/Application Support/Arpege/arpege.json`.
 
 ## Jouer

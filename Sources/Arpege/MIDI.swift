@@ -18,6 +18,8 @@ final class MIDIIO {
 
     /// (statut, note, vélocité) — appelé sur le fil CoreMIDI.
     var onMessage: ((UInt8, UInt8, UInt8) -> Void)?
+    /// Messages temps réel (horloge F8, start FA, continue FB, stop FC) — fil CoreMIDI.
+    var onRealtime: ((UInt8) -> Void)?
     /// Les ports ont changé (branchement / débranchement).
     var onSetupChanged: (() -> Void)?
 
@@ -83,6 +85,11 @@ final class MIDIIO {
                 let words = raw.bindMemory(to: UInt32.self)
                 for i in 0..<min(count, words.count) {
                     let w = words[i]
+                    if w >> 28 == 0x1 {                       // système (temps réel)
+                        let st = UInt8((w >> 16) & 0xFF)
+                        if st >= 0xF8 { onRealtime?(st) }
+                        continue
+                    }
                     guard w >> 28 == 0x2 else { continue }   // voix de canal MIDI 1.0
                     let status = UInt8((w >> 16) & 0xFF)
                     let d1 = UInt8((w >> 8) & 0x7F), d2 = UInt8(w & 0x7F)
@@ -95,7 +102,15 @@ final class MIDIIO {
     // MARK: - Émission
 
     func send(_ status: UInt8, _ d1: UInt8, _ d2: UInt8) {
-        let word: UInt32 = (0x2 << 28) | (UInt32(status) << 16) | (UInt32(d1) << 8) | UInt32(d2)
+        sendWord((0x2 << 28) | (UInt32(status) << 16) | (UInt32(d1) << 8) | UInt32(d2))
+    }
+
+    /// Horloge F8, start FA, continue FB, stop FC.
+    func sendRealtime(_ status: UInt8) {
+        sendWord((0x1 << 28) | (UInt32(status) << 16))
+    }
+
+    private func sendWord(_ word: UInt32) {
         var list = MIDIEventList()
         let pkt = MIDIEventListInit(&list, ._1_0)
         var w = word

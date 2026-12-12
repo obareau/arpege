@@ -87,6 +87,36 @@ struct Settings: Codable, Equatable {
     var volume: Double = 0.8
     var reverb: Double = 0.25
     var current: Int = 0
+    var clock: ClockSource = .internal
+    var sendClock: Bool = false      // envoyer l'horloge MIDI (mode interne)
+
+    init() {}
+
+    /// Décodage tolérant : une clé absente (fichier d'une version antérieure)
+    /// garde sa valeur par défaut au lieu de faire échouer toute la lecture.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = Settings()
+        func v<T: Decodable>(_ k: CodingKeys, _ def: T) -> T { (try? c.decodeIfPresent(T.self, forKey: k)) ?? def }
+        bpm = v(.bpm, d.bpm); rate = v(.rate, d.rate); swing = v(.swing, d.swing)
+        direction = v(.direction, d.direction); octaves = v(.octaves, d.octaves)
+        mode = v(.mode, d.mode); retrig = v(.retrig, d.retrig); refNote = v(.refNote, d.refNote)
+        outChannel = v(.outChannel, d.outChannel); inChannel = v(.inChannel, d.inChannel)
+        midiIn = v(.midiIn, d.midiIn); midiOut = v(.midiOut, d.midiOut)
+        synthOn = v(.synthOn, d.synthOn); program = v(.program, d.program)
+        volume = v(.volume, d.volume); reverb = v(.reverb, d.reverb); current = v(.current, d.current)
+        clock = v(.clock, d.clock); sendClock = v(.sendClock, d.sendClock)
+    }
+}
+
+enum ClockSource: String, Codable, CaseIterable, Identifiable {
+    case `internal`, external
+    var id: String { rawValue }
+    var label: String { self == .internal ? "Interne" : "Externe" }
+    var help: String {
+        self == .internal ? "Arpège mène le tempo"
+            : "Arpège suit l'horloge MIDI reçue (Logic, boîte à rythmes…) : start, stop, tempo"
+    }
 }
 
 struct SavedState: Codable {

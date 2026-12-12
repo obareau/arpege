@@ -3,6 +3,12 @@ import Foundation
 
 /// Le cœur : un fil d'exécution à haute priorité qui égrène les pas au temps
 /// machine (mach_absolute_time) et transpose chaque note selon la touche tenue.
+///
+/// Deux horloges :
+/// - interne : le fil calcule l'heure de chaque pas à partir du tempo, et peut
+///   envoyer l'horloge MIDI (24 impulsions par noire, start / stop) ;
+/// - externe : chaque pas tombe sur une impulsion F8 reçue (6 impulsions par
+///   double-croche…) ; start FA / continue FB / stop FC pilotent la lecture.
 final class Sequencer {
     struct Tick { let step: Int; let note: Int?; let root: Int; let octave: Int }
 
@@ -20,18 +26,32 @@ final class Sequencer {
     private var nextTime: UInt64 = 0
     private var offs: [(t: UInt64, note: Int, ch: Int)] = []
 
+    // Horloge externe
+    private var tickCount = 0
+    private var lastTick: UInt64 = 0
+    private var tickPeriod: Double = 0          // secondes entre deux F8, lissé
+    private var extRunning = false              // dernier message : start/continue (vrai) ou stop
+
+    // Horloge envoyée (mode interne)
+    private var clockNext: UInt64 = .max
+
     let midi: MIDIIO
     let synth: Synth
 
     /// Rappels, toujours sur le fil principal.
     var onTick: ((Tick) -> Void)?
     var onState: ((_ playing: Bool, _ held: [Int], _ root: Int) -> Void)?
+    /// Tempo de l'horloge externe (nil = rien reçu depuis un moment).
+    var onExternalTempo: ((Double?) -> Void)?
 
     private static let timebase: mach_timebase_info_data_t = {
         var t = mach_timebase_info_data_t(); mach_timebase_info(&t); return t
     }()
     private static func ticks(_ seconds: Double) -> UInt64 {
         UInt64(max(0, seconds) * 1e9 * Double(timebase.denom) / Double(timebase.numer))
+    }
+    private static func seconds(_ ticks: UInt64) -> Double {
+        Double(ticks) * Double(timebase.numer) / Double(timebase.denom) / 1e9
     }
 
     init(pattern: Pattern, settings: Settings, midi: MIDIIO, synth: Synth) {
@@ -40,6 +60,19 @@ final class Sequencer {
         self.root = settings.refNote
         self.midi = midi
         self.synth = synth
+        startWatchdog()
+    }
+
+    private var external: Bool { s.clock == .external }
+    private var sendingClock: Bool { s.clock == .internal && s.sendClock }
+
+    /// Impulsions d'horloge (24 par noire) par pas.
+    private var ticksPerStep: Int { max(1, Int((s.rate.beats * 24).rounded())) }
+
+    /// Durée d'une noire : tempo réglé, ou mesuré sur l'horloge reçue.
+    private var beatSeconds: Double {
+        if external && tickPeriod > 0 { return tickPeriod * 24 }
+        return 60.0 / max(20, s.bpm)
     }
 
     // MARK: - Commandes (n'importe quel fil)
@@ -47,10 +80,11 @@ final class Sequencer {
     func update(pattern: Pattern, settings: Settings) {
         lock.lock()
         let channelChanged = settings.outChannel != s.outChannel
+        let clockChanged = settings.clock != s.clock || settings.sendClock != s.sendClock
         self.pattern = pattern
         self.s = settings
         lock.unlock()
-        if channelChanged { flushNotes() }
+        if clockChanged { stop() } else if channelChanged { flushNotes() }
     }
 
     var isPlaying: Bool { lock.lock(); defer { lock.unlock() }; return playing }
@@ -64,9 +98,12 @@ final class Sequencer {
 
     func stop() {
         lock.lock()
+        let wasSending = playing && sendingClock
         gen += 1
         playing = false
+        clockNext = .max
         lock.unlock()
+        if wasSending { midi.sendRealtime(0xFC) }
         flushNotes()
         publishState()
     }
@@ -82,7 +119,9 @@ final class Sequencer {
             startLocked()
         } else if s.retrig {
             restart = true
-            nextTime = mach_absolute_time()
+            // Horloge interne sans horloge envoyée : on repart tout de suite.
+            // Sinon on attend le prochain pas pour rester calé sur l'horloge.
+            if !external && !sendingClock { nextTime = mach_absolute_time() }
         }
         lock.unlock()
         publishState()
@@ -116,6 +155,74 @@ final class Sequencer {
         }
     }
 
+    // MARK: - Horloge externe (fil CoreMIDI)
+
+    func realtime(_ status: UInt8) {
+        lock.lock()
+        guard external else { lock.unlock(); return }
+        let now = mach_absolute_time()
+        var action: (() -> Void)?
+        switch status {
+        case 0xF8:
+            if lastTick != 0 {
+                let dt = Sequencer.seconds(now &- lastTick)
+                if dt > 0.004 && dt < 0.5 {
+                    tickPeriod = tickPeriod == 0 ? dt : tickPeriod * 0.85 + dt * 0.15
+                }
+            }
+            lastTick = now
+            if playing && tickCount % ticksPerStep == 0 {
+                // Swing : le pas impair est retardé, le fil le jouera à l'heure dite.
+                let sw = s.swing * 0.33
+                if count % 2 == 1 && sw > 0 && !restart {
+                    nextTime = now + Sequencer.ticks(sw * beatSeconds * s.rate.beats)
+                } else {
+                    fire(now)
+                }
+            }
+            tickCount += 1
+            if tickCount % 24 == 0 {
+                let bpm = tickPeriod > 0 ? 60 / (tickPeriod * 24) : nil
+                DispatchQueue.main.async { [weak self] in self?.onExternalTempo?(bpm) }
+            }
+        case 0xFA:                       // start : depuis le début
+            tickCount = 0
+            extRunning = true
+            restart = true
+            if !playing { startLocked() }
+            action = { [weak self] in self?.publishState() }
+        case 0xFB:                       // continue : là où on en était
+            extRunning = true
+            if !playing { startLocked(); restart = false }
+            action = { [weak self] in self?.publishState() }
+        case 0xFC:                       // stop
+            extRunning = false
+            action = { [weak self] in self?.stop() }
+        default:
+            break
+        }
+        lock.unlock()
+        action?()
+    }
+
+    /// Prévient l'interface quand l'horloge externe se tait.
+    private func startWatchdog() {
+        let t = DispatchSource.makeTimerSource(queue: .global(qos: .utility))
+        t.schedule(deadline: .now() + 1, repeating: 1)
+        t.setEventHandler { [weak self] in
+            guard let self else { return }
+            self.lock.lock()
+            let silent = self.external && self.lastTick != 0
+                && Sequencer.seconds(mach_absolute_time() &- self.lastTick) > 1
+            if silent { self.lastTick = 0; self.tickPeriod = 0 }
+            self.lock.unlock()
+            if silent { DispatchQueue.main.async { self.onExternalTempo?(nil) } }
+        }
+        t.resume()
+        watchdog = t
+    }
+    private var watchdog: DispatchSourceTimer?
+
     // MARK: - Fil de lecture
 
     private func startLocked() {
@@ -123,7 +230,16 @@ final class Sequencer {
         playing = true
         restart = true
         gen += 1
-        nextTime = mach_absolute_time()
+        let now = mach_absolute_time()
+        if external {
+            nextTime = .max              // on attend la prochaine impulsion de pas
+        } else {
+            nextTime = now
+            if s.sendClock {
+                midi.sendRealtime(0xFA)
+                clockNext = now
+            }
+        }
         let g = gen
         let t = Thread { [weak self] in self?.loop(g) }
         t.qualityOfService = .userInteractive
@@ -144,8 +260,19 @@ final class Sequencer {
                     for o in due { noteOff(o.note, o.ch) }
                 }
             }
+            if sendingClock {
+                let period = Sequencer.ticks(60.0 / max(20, s.bpm) / 24)
+                var sent = 0
+                while clockNext <= now && sent < 4 {
+                    midi.sendRealtime(0xF8)
+                    clockNext += period
+                    sent += 1
+                }
+                if clockNext + period * 8 < now { clockNext = now + period }   // rattrapage après un trou
+            }
             if now >= nextTime { fire(now) }
             var wake = min(nextTime, now + quantum)
+            if sendingClock { wake = min(wake, clockNext) }
             if let first = offs.map({ $0.t }).min() { wake = min(wake, first) }
             lock.unlock()
             mach_wait_until(wake)
@@ -159,12 +286,12 @@ final class Sequencer {
             restart = false
             pos = s.direction == .backward ? len - 1 : 0
             pingDir = 1; oct = 0; count = 0
-            nextTime = now
+            if !external { nextTime = now }
         }
         if pos >= len { pos = pos % len }
         if oct >= s.octaves { oct = 0 }
 
-        let base = 60.0 / max(20, s.bpm) * s.rate.beats
+        let base = beatSeconds * s.rate.beats
         let sw = s.swing * 0.33
         let dur = count % 2 == 0 ? base * (1 + sw) : base * (1 - sw)
 
@@ -180,13 +307,17 @@ final class Sequencer {
             }
             noteOn(n, step.vel, s.outChannel)
             let length = step.gate >= 0.99 ? dur * 1.02 : dur * step.gate
-            offs.append((nextTime + Sequencer.ticks(length), n, s.outChannel))
+            offs.append((now + Sequencer.ticks(length), n, s.outChannel))
             sounded = n
         }
 
-        // Prochain pas, calé sur la grille (pas sur « maintenant ») pour ne pas dériver.
-        nextTime += Sequencer.ticks(dur)
-        if nextTime + Sequencer.ticks(0.25) < now { nextTime = now }   // rattrapage après un trou
+        if external {
+            nextTime = .max              // le prochain pas viendra de l'horloge
+        } else {
+            // Prochain pas, calé sur la grille (pas sur « maintenant ») pour ne pas dériver.
+            nextTime += Sequencer.ticks(dur)
+            if nextTime + Sequencer.ticks(0.25) < now { nextTime = now }   // rattrapage après un trou
+        }
         advance(len)
         count += 1
 

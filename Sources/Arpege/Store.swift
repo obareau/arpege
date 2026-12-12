@@ -11,6 +11,7 @@ final class Live: ObservableObject {
     @Published var octave = 0
     @Published var playing = false
     @Published var held: [Int] = []
+    @Published var extBpm: Double?        // tempo de l'horloge MIDI reçue
 }
 
 final class Store: ObservableObject {
@@ -55,6 +56,8 @@ final class Store: ObservableObject {
             if !playing { live.step = -1; live.sounding = nil }
         }
         midi.onMessage = { [weak self] status, d1, d2 in self?.midiIn(status, d1, d2) }
+        midi.onRealtime = { [weak self] st in self?.seq.realtime(st) }
+        seq.onExternalTempo = { [weak live] bpm in live?.extBpm = bpm }
         midi.onSetupChanged = { [weak self] in self?.refreshPorts() }
 
         synth.setProgram(set.program)
