@@ -75,9 +75,9 @@ struct SequenceGrid: View {
         // Colonnes : séparations, temps forts tous les 4 pas, tête de lecture.
         for c in 0...p.length {
             let x = x0 + CGFloat(c) * colW
-            let strong = c % 4 == 0
-            ctx.fill(Path(CGRect(x: x, y: 0, width: 1, height: size.height)),
-                     with: .color(strong ? Theme.dim : Theme.line.opacity(0.7)))
+            let level = c == p.length ? 2 : store.settings.stepLevel(c)
+            ctx.fill(Path(CGRect(x: x, y: 0, width: level == 2 ? 2 : 1, height: size.height)),
+                     with: .color(level == 2 ? Theme.muted.opacity(0.8) : (level == 1 ? Theme.dim : Theme.line.opacity(0.7))))
         }
         let here = live.playing && live.pattern == store.settings.current   // ce motif joue-t-il ?
         if here && live.step >= 0 && live.step < p.length {
@@ -212,7 +212,7 @@ struct StepLane: View {
                         ctx.draw(Text(t).font(Theme.mono(8, .bold)).foregroundColor(Theme.ink),
                                  at: CGPoint(x: x0 + CGFloat(c) * colW + colW / 2, y: 7))
                     }
-                    if c % 4 == 0 {
+                    if store.settings.stepLevel(c) > 0 {
                         ctx.fill(Path(CGRect(x: x0 + CGFloat(c) * colW, y: 0, width: 1, height: size.height)),
                                  with: .color(Theme.line))
                     }
@@ -335,7 +335,7 @@ struct LinkLane: View {
                 for c in 0..<p.length {
                     let s = p.steps[c]
                     let cell = CGRect(x: x0 + CGFloat(c) * colW + 3, y: 3, width: max(2, colW - 6), height: size.height - 6)
-                    if c % 4 == 0 {
+                    if store.settings.stepLevel(c) > 0 {
                         ctx.fill(Path(CGRect(x: x0 + CGFloat(c) * colW, y: 0, width: 1, height: size.height)),
                                  with: .color(Theme.line))
                     }
@@ -383,9 +383,13 @@ struct StepNumbers: View {
                 if now {
                     ctx.fill(Path(roundedRect: rect, cornerRadius: 3), with: .color(Theme.accent))
                 }
-                let beat = c % 4 == 0
-                let color: Color = now ? Theme.bg : (beat ? Theme.ink : Theme.muted)
-                ctx.draw(Text("\(c + 1)").font(Theme.mono(colW < 22 ? 8 : 10, beat ? .bold : .regular))
+                let level = store.settings.stepLevel(c)
+                if level == 2 && !now {
+                    ctx.fill(Path(CGRect(x: rect.minX - 1, y: 2, width: 2, height: size.height - 4)),
+                             with: .color(Theme.accent.opacity(0.8)))
+                }
+                let color: Color = now ? Theme.bg : (level == 2 ? Theme.accent : (level == 1 ? Theme.ink : Theme.muted))
+                ctx.draw(Text("\(c + 1)").font(Theme.mono(colW < 22 ? 8 : 10, level > 0 ? .bold : .regular))
                             .foregroundColor(color),
                          at: CGPoint(x: rect.midX, y: rect.midY))
             }

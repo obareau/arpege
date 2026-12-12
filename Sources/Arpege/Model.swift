@@ -131,6 +131,8 @@ struct Settings: Codable, Equatable {
     var tonic: Int = 0               // 0…11 (Do…Si), -1 = la touche jouée est la tonique
     var chainOn: Bool = false        // jouer la chaîne de motifs
     var chain: [Int] = []            // indices des motifs, dans l'ordre
+    var sigNum: Int = 4              // mesure : nombre de temps…
+    var sigDen: Int = 4              // … et valeur du temps (4 = noire, 8 = croche…)
 
     init() {}
 
@@ -150,7 +152,47 @@ struct Settings: Codable, Equatable {
         clock = v(.clock, d.clock); sendClock = v(.sendClock, d.sendClock)
         scale = v(.scale, d.scale); tonic = v(.tonic, d.tonic)
         chainOn = v(.chainOn, d.chainOn); chain = v(.chain, d.chain)
+        sigNum = v(.sigNum, d.sigNum); sigDen = v(.sigDen, d.sigDen)
     }
+}
+
+// MARK: - Mesure
+
+extension Settings {
+    static let sigNumRange = 1...32
+    static let sigDenRange = 1...32
+
+    var signature: String { "\(sigNum)/\(sigDen)" }
+
+    /// Pas par temps (un temps = une 1/sigDen de ronde).
+    var stepsPerBeat: Double { (4.0 / Double(max(1, sigDen))) / rate.beats }
+    /// Pas par mesure.
+    var stepsPerBar: Double { Double(sigNum) * stepsPerBeat }
+    /// Mesures composées (6/8, 9/8, 12/8…) : les temps se groupent par trois.
+    var compound: Bool { sigDen >= 8 && sigNum % 3 == 0 && sigNum > 3 }
+    var stepsPerPulse: Double { stepsPerBeat * (compound ? 3 : 1) }
+
+    /// 2 = début de mesure, 1 = temps (ou pulsation en mesure composée), 0 = autre pas.
+    /// Marche aussi quand un temps ne tombe pas pile sur un pas (15/6…) :
+    /// le premier pas après la frontière la porte.
+    func stepLevel(_ c: Int) -> Int {
+        func crosses(_ unit: Double) -> Bool {
+            guard unit > 0 else { return false }
+            if c == 0 { return true }
+            let e = 1e-6
+            return floor((Double(c) + e) / unit) > floor((Double(c - 1) + e) / unit)
+        }
+        if crosses(stepsPerBar) { return 2 }
+        if crosses(stepsPerPulse) { return 1 }
+        return 0
+    }
+
+    static let signaturePresets: [[(Int, Int)]] = [
+        [(2, 4), (3, 4), (4, 4), (5, 4), (6, 4), (7, 4)],
+        [(3, 8), (5, 8), (6, 8), (7, 8), (9, 8), (12, 8)],
+        [(5, 16), (7, 16), (11, 16), (13, 16), (15, 16), (2, 2)],
+        [(15, 6), (7, 6), (5, 6), (4, 3), (3, 3), (9, 12)],
+    ]
 }
 
 enum ClockSource: String, Codable, CaseIterable, Identifiable {

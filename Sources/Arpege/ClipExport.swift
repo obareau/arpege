@@ -148,7 +148,15 @@ enum ClipExport {
 
     // MARK: - Fichier MIDI standard
 
-    static func midiFile(_ clip: Clip, bpm: Double, channel: Int) -> Data {
+    /// Le dénominateur d'une mesure MIDI est une puissance de deux : 15/6 s'écrit
+    /// avec la puissance de deux la plus proche (15/8). Les notes ne changent pas.
+    static func midiDenominator(_ d: Int) -> Int {
+        // au plus proche en rapport (6 → 8, 3 → 4, 12 → 16)
+        let e = Int(log2(Double(max(1, d))).rounded())
+        return 1 << min(6, max(0, e))
+    }
+
+    static func midiFile(_ clip: Clip, bpm: Double, channel: Int, sigNum: Int = 4, sigDen: Int = 4) -> Data {
         var track = Data()
         func vlq(_ v: Int) {
             var v = max(0, v)
@@ -163,7 +171,10 @@ enum ClipExport {
         meta(0x03, Array(clip.name.utf8))                                   // nom de piste
         let mpq = Int((60_000_000 / max(20, bpm)).rounded())
         meta(0x51, [UInt8((mpq >> 16) & 0xFF), UInt8((mpq >> 8) & 0xFF), UInt8(mpq & 0xFF)])
-        meta(0x58, [4, 2, 24, 8])                                           // 4/4
+        let den = midiDenominator(sigDen)
+        let denPow = UInt8(den.trailingZeroBitCount)
+        let clocks = UInt8(max(1, min(255, 96 / den * (sigDen >= 8 && sigNum % 3 == 0 && sigNum > 3 ? 3 : 1))))
+        meta(0x58, [UInt8(max(1, min(255, sigNum))), denPow, clocks, 8])     // mesure
 
         // Événements : à tic égal, les fins de note passent avant les débuts.
         var events: [(tick: Int, order: Int, bytes: [UInt8])] = []
@@ -191,13 +202,13 @@ enum ClipExport {
     }
 
     /// Écrit le clip dans un fichier temporaire (pour le glisser-déposer).
-    static func temporaryFile(_ clip: Clip, bpm: Double, channel: Int, keyName: String) -> URL? {
+    static func temporaryFile(_ clip: Clip, bpm: Double, channel: Int, sigNum: Int = 4, sigDen: Int = 4, keyName: String) -> URL? {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("Arpege-clips", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let safe = (clip.name + " " + keyName)
             .replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
         let url = dir.appendingPathComponent(safe + ".mid")
-        do { try midiFile(clip, bpm: bpm, channel: channel).write(to: url, options: .atomic); return url }
+        do { try midiFile(clip, bpm: bpm, channel: channel, sigNum: sigNum, sigDen: sigDen).write(to: url, options: .atomic); return url }
         catch { return nil }
     }
 }

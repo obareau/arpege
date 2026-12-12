@@ -28,6 +28,7 @@ App native SwiftUI pour macOS 13 (Ventura) et plus récent, sur Apple Silicon co
   - tempo, avec un bouton TAP pour le taper ;
   - vitesse des notes : 1/4, 1/8, 1/8T, 1/16, 1/16T, 1/32 ;
   - swing ;
+  - **mesure** : 4/4, 3/4, 6/8, 7/8, 15/16, et même 15/6. On choisit un préréglage, ou le nombre de temps et la valeur du temps librement (1 à 32). La grille marque les mesures et les temps, et les mesures composées (6/8, 9/8, 12/8) sont groupées par trois. Un bouton règle la longueur du motif sur une mesure. La mesure s'écrit aussi dans l'export MIDI. Comme un fichier MIDI n'accepte que 2, 4, 8, 16… comme valeur du temps, 15/6 y devient 15/8, sans changer les notes ;
   - sens : avant, arrière, aller-retour, hasard ;
   - répétition du motif sur 1 à 4 octaves.
 - **8 motifs** (A à H), pré-remplis : montée, mineur, octaves, Berlin, trance, ritournelle, basse, vide.

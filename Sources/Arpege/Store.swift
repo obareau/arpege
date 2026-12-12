@@ -205,6 +205,10 @@ final class Store: ObservableObject {
         current = p
     }
 
+    func setLength(_ n: Int) {
+        current.length = min(32, max(1, n))
+    }
+
     func clear() {
         var p = current
         for i in p.steps.indices { p.steps[i] = Step(on: false) }
@@ -261,7 +265,8 @@ final class Store: ObservableObject {
 
     func clipFile() -> URL? {
         ClipExport.temporaryFile(makeClip(), bpm: live.extBpm ?? settings.bpm,
-                                 channel: settings.outChannel, keyName: NoteName.name(live.root))
+                                 channel: settings.outChannel,
+                                 sigNum: settings.sigNum, sigDen: settings.sigDen, keyName: NoteName.name(live.root))
     }
 
     func exportMIDI() {
@@ -272,7 +277,8 @@ final class Store: ObservableObject {
         panel.title = "Exporter en fichier MIDI"
         panel.message = "Un cycle complet, dans la tonalité de la touche jouée (\(NoteName.name(live.root)))."
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        try? ClipExport.midiFile(clip, bpm: live.extBpm ?? settings.bpm, channel: settings.outChannel)
+        try? ClipExport.midiFile(clip, bpm: live.extBpm ?? settings.bpm, channel: settings.outChannel,
+                                 sigNum: settings.sigNum, sigDen: settings.sigDen)
             .write(to: url, options: .atomic)
     }
 

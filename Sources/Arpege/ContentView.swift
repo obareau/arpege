@@ -110,7 +110,12 @@ struct TopBar: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(Theme.spaced("division")).font(Theme.mono(8, .bold)).foregroundStyle(Theme.muted)
                 Seg(options: Rate.allCases, value: $store.settings.rate, label: { $0.rawValue })
-                    .frame(width: 270)
+                    .frame(width: 250)
+            }
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(Theme.spaced("mesure")).font(Theme.mono(8, .bold)).foregroundStyle(Theme.muted)
+                SignaturePicker(store: store)
             }
 
             VStack(alignment: .leading, spacing: 2) {
@@ -612,5 +617,81 @@ struct MIDIExportButton: View {
             return NSItemProvider(contentsOf: url) ?? NSItemProvider()
         }
         .help("Clic : enregistrer en fichier MIDI.  Glisser : déposer le clip dans Ableton Live, Logic ou le Finder.")
+    }
+}
+
+/// Choix de la mesure : préréglages, ou numérateur et dénominateur libres.
+struct SignaturePicker: View {
+    @ObservedObject var store: Store
+    @Local private var open = false
+
+    var body: some View {
+        Button(action: { open.toggle() }) {
+            HStack(spacing: 4) {
+                Text(store.settings.signature).font(Theme.mono(14, .bold)).foregroundStyle(Theme.ink)
+                Text("▾").font(Theme.mono(10)).foregroundStyle(Theme.accent)
+            }
+            .padding(.horizontal, 8)
+            .frame(minWidth: 64, minHeight: 26)
+            .background(RoundedRectangle(cornerRadius: 4).fill(Theme.panel))
+            .overlay(RoundedRectangle(cornerRadius: 4).stroke(open ? Theme.accent : Theme.line, lineWidth: 1))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("Mesure : découpe la grille en temps et en mesures, et s'écrit dans l'export MIDI")
+        .popover(isPresented: $open, arrowEdge: .bottom) { panel }
+    }
+
+    private var panel: some View {
+        let st = store.settings
+        let bar = st.stepsPerBar
+        let whole = abs(bar - bar.rounded()) < 1e-6
+        return VStack(alignment: .leading, spacing: 10) {
+            Text(Theme.spaced("mesure")).font(Theme.mono(9, .bold)).foregroundStyle(Theme.accent)
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(0..<Settings.signaturePresets.count, id: \.self) { r in
+                    HStack(spacing: 4) {
+                        ForEach(0..<Settings.signaturePresets[r].count, id: \.self) { k in
+                            let (n, d) = Settings.signaturePresets[r][k]
+                            let on = st.sigNum == n && st.sigDen == d
+                            Button("\(n)/\(d)") { store.settings.sigNum = n; store.settings.sigDen = d }
+                                .buttonStyle(ArpButtonStyle(active: on, compact: true))
+                                .frame(width: 52)
+                        }
+                    }
+                }
+            }
+            HStack(spacing: 14) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("temps").font(Theme.mono(9)).foregroundStyle(Theme.muted)
+                    DragNumber(value: Binding(get: { Double(store.settings.sigNum) },
+                                              set: { store.settings.sigNum = Int($0) }),
+                               range: Double(Settings.sigNumRange.lowerBound)...Double(Settings.sigNumRange.upperBound),
+                               size: 16)
+                }
+                Text("/").font(Theme.mono(18, .bold)).foregroundStyle(Theme.muted).padding(.top, 12)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("valeur").font(Theme.mono(9)).foregroundStyle(Theme.muted)
+                    DragNumber(value: Binding(get: { Double(store.settings.sigDen) },
+                                              set: { store.settings.sigDen = Int($0) }),
+                               range: Double(Settings.sigDenRange.lowerBound)...Double(Settings.sigDenRange.upperBound),
+                               size: 16)
+                }
+            }
+            Text(whole
+                 ? "1 mesure = \(Int(bar.rounded())) pas en \(st.rate.rawValue)" + (st.compound ? " · temps groupés par 3" : "")
+                 : String(format: "1 mesure = %.2f pas en %@ : les barres tombent au pas le plus proche", bar, st.rate.rawValue))
+                .font(Theme.mono(10)).foregroundStyle(Theme.ink)
+                .fixedSize(horizontal: false, vertical: true)
+            Button("Motif = 1 mesure (\(min(32, max(1, Int(bar.rounded())))) pas)") {
+                store.setLength(min(32, max(1, Int(bar.rounded()))))
+            }
+            .buttonStyle(ArpButtonStyle(compact: true))
+            .disabled(bar.rounded() > 32)
+            .help(bar.rounded() > 32 ? "Une mesure dépasse 32 pas : choisir une division plus longue" : "Règle la longueur du motif sur une mesure")
+        }
+        .padding(14)
+        .frame(width: 360)
+        .background(Theme.bg)
     }
 }
