@@ -155,6 +155,33 @@ Les octaves suivent la convention française : le Do central (MIDI 60) s'appelle
 | 1.1 | Synchro horloge MIDI, entrée et sortie |
 | 1.0 | Première version |
 
+## Feuille de route
+
+### Mode accord
+
+Jouer un accord, et Arpège l'égrène. Le but est d'aller plus loin que les arpégiateurs de Logic et d'Ableton Live.
+
+**Ordres de jeu** :
+- les classiques : montée, descente, montée-descente, avec ou sans répétition des notes extrêmes, dans l'ordre joué, accord plaqué ;
+- les ordres de Live :
+  - convergent et divergent (de l'extérieur vers le centre et inversement), et les deux enchaînés ;
+  - pouce (une note de basse entre chaque note) et auriculaire (une note aiguë entre chaque note), en montée ou en montée-descente ;
+- les hasards :
+  - hasard simple ;
+  - hasard sans répétition (toutes les notes passent avant de revenir) ;
+  - hasard tiré une fois puis répété ;
+  - marche aléatoire, qui avance d'une note au-dessus ou au-dessous ;
+- en plus : intervalles en spirale, sauts d'une note sur deux, accord égrené comme une guitare (strum), renversements d'accord à chaque tour.
+
+**Combiné à la grille** : le motif donne le rythme, les accents, la durée, la probabilité, les rafales, les liaisons et les glissandos. Chaque pas peut aussi désigner une note de l'accord tenu (1re, 2e, 3e, la plus grave, la plus aiguë…) au lieu d'un intervalle.
+
+**Réglages** : octaves dans les deux sens, répétition de chaque note, maintien de l'accord, transposition de l'accord par la gamme choisie.
+
+### Bibliothèque
+
+- **Motifs perso** : enregistrer ses propres motifs dans la bibliothèque, avec un nom, un style et une description. Les ranger, les renommer, les supprimer, les exporter et les partager.
+- **Encore plus de motifs**, dans de nouveaux styles.
+
 ## Construire
 
 Les seuls Command Line Tools suffisent, Xcode n'est pas nécessaire :
