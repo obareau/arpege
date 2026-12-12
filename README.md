@@ -12,50 +12,90 @@ App native SwiftUI pour macOS 13 (Ventura) et plus récent, sur Apple Silicon co
 
 ## Ce qu'elle fait
 
-- **Motif de 1 à 32 pas** : chaque pas est une note placée entre −12 et +12 demi-tons de la touche jouée. Chaque pas a aussi :
-  - sa force de frappe (vélocité) et sa durée ;
-  - sa **probabilité** : la chance, de 0 à 100 %, qu'il joue à chaque passage ;
-  - son **ratchet** : 1 à 4 notes en rafale dans le pas ;
-  - son **lien** vers le pas suivant : **lié** (la note tient jusqu'au pas suivant, sans être rejouée si c'est la même) ou **glissando** (un glissé vers la note suivante, par les notes de la gamme choisie, ou par tous les demi-tons sans gamme).
-- **Chaînage de motifs** : une suite comme `A A B C`, jouée en boucle, un passage complet par motif. L'éditeur suit le motif qui joue. Hors chaîne, choisir un motif pendant la lecture le met en attente : il prend le relais à la fin du motif en cours.
-- **Export MIDI** : le bouton `⤓ .MID` enregistre un cycle complet en fichier MIDI standard (le motif affiché, ou toute la chaîne si elle est active), dans la tonalité de la dernière touche jouée et au tempo du moment. **Glisser ce bouton** dans Ableton Live le dépose directement comme clip MIDI dans une piste. Cela marche aussi vers Logic, Bitwig ou le Finder.
+### Un motif, transposé par la touche
+
+- **Motif de 1 à 32 pas** : chaque pas est une note placée entre −12 et +12 demi-tons de la touche jouée.
 - **Transposition à la touche** : la dernière touche tenue donne la tonalité. Les noms de notes de la grille changent pour montrer ce qui sonne vraiment. La touche « neutre », Do 3 par défaut, joue le motif tel qu'il est écrit.
 - **Deux modes** :
   - **Maintien** : le motif continue quand on lâche la touche.
   - **Touche** : le motif ne joue que tant qu'une touche est enfoncée.
   - Avec l'option **relance**, chaque nouvelle touche fait repartir le motif au pas 1.
-- **Réglages de lecture** :
-  - tempo, avec un bouton TAP pour le taper ;
-  - vitesse des notes : 1/4, 1/8, 1/8T, 1/16, 1/16T, 1/32 ;
-  - swing ;
-  - **mesure** : 4/4, 3/4, 6/8, 7/8, 15/16, et même 15/6. On choisit un préréglage, ou le nombre de temps et la valeur du temps librement (1 à 32). La grille marque les mesures et les temps, et les mesures composées (6/8, 9/8, 12/8) sont groupées par trois. Un bouton règle la longueur du motif sur une mesure. La mesure s'écrit aussi dans l'export MIDI. Comme un fichier MIDI n'accepte que 2, 4, 8, 16… comme valeur du temps, 15/6 y devient 15/8, sans changer les notes ;
-  - sens : avant, arrière, aller-retour, hasard ;
-  - répétition du motif sur 1 à 4 octaves.
+- **Réglages de lecture** : tempo (avec TAP), division (1/4, 1/8, 1/8T, 1/16, 1/16T, 1/32), swing, sens (avant, arrière, aller-retour, hasard), répétition sur 1 à 4 octaves.
 - **8 motifs** (A à H), pré-remplis : montée, mineur, octaves, Berlin, trance, ritournelle, basse, vide.
-- **Outils sur le motif** : décaler, transposer d'un demi-ton, motif au hasard (pentatonique mineure), effacer, copier-coller, revenir au motif d'origine.
+- **Outils sur le motif** : décaler, transposer d'un demi-ton, motif au hasard, effacer, copier-coller, revenir au motif d'origine.
+
+### Chaque pas a sa vie
+
+![Chaîne de motifs, numéros de pas, notes liées et glissandos](docs/chaine-liens.png)
+
+Sous la grille, une bande par réglage :
+
+- **VÉL** et **DURÉE** : force de frappe et longueur de la note ;
+- **PROBA** : la chance, de 0 à 100 %, que le pas joue à chaque passage. Un pas incertain a un contour pointillé ;
+- **RAFALE** (ratchet) : 1 à 4 notes en rafale dans le pas, sa cellule est découpée en autant de frappes ;
+- **LIEN** vers le pas suivant :
+  - **lié** ⌒ : la note tient jusqu'au pas suivant, sans être rejouée si c'est la même, et s'enchaîne sans coupure sinon ;
+  - **glissando** ⟋ : un glissé vers la note suivante, comme à la harpe, par les notes de la gamme choisie, ou par tous les demi-tons sans gamme.
+
+Au-dessus de la grille, les **numéros de pas** marquent les mesures (en orange) et les temps (en gras). Le pas qui joue s'allume.
+
+### Enchaîner les motifs
+
+La barre **CHAÎNE** joue une suite de motifs en boucle, comme `A A B E` dans la capture ci-dessus. Chaque motif joue un passage complet avant le suivant.
+
+- La case qui joue s'allume, et l'éditeur suit le motif en cours.
+- « + motif » ajoute un motif à la fin, un clic sur une case la retire, On/Off joue la chaîne ou le motif choisi.
+- Hors chaîne, choisir un motif pendant la lecture le met en attente (« … ») : il prend le relais à la fin du motif en cours.
+
+### Toutes les mesures
+
+![Choix de la mesure, ici 6/8](docs/mesure.png)
+
+- 24 mesures toutes prêtes, de 2/4 à 12/8, plus les impaires (5/16, 7/16, 11/16, 13/16, 15/16) et les irrationnelles (15/6, 7/6, 5/6, 4/3…).
+- Ou n'importe quelle mesure : le nombre de temps et la valeur du temps vont de 1 à 32.
+- La grille marque les mesures et les temps. Les mesures composées (6/8, 9/8, 12/8) sont groupées par trois. Quand un temps ne tombe pas pile sur un pas, comme en 15/6, la barre se place sur le pas le plus proche.
+- **Motif = 1 mesure** règle la longueur du motif sur une mesure entière.
+
+La mesure ne change pas les notes jouées : elle découpe la grille et s'écrit dans l'export MIDI.
+
+### Export MIDI et Ableton Live
+
+Le bouton `⤓ .MID` exporte un cycle complet : le motif affiché, ou toute la chaîne si elle est active. L'export reprend la tonalité de la dernière touche jouée, le tempo et la mesure.
+
+- **Clic** : enregistrer un fichier MIDI standard.
+- **Glisser le bouton** dans Ableton Live : il devient directement un clip MIDI dans la piste. Cela marche aussi vers Logic, Bitwig ou le Finder.
+
+L'export reprend les liaisons, glissandos, ratchets, gamme, swing et octaves. La probabilité n'est pas tirée au sort : tous les pas allumés sont écrits. Un fichier MIDI n'accepte que 2, 4, 8, 16… comme valeur du temps : 15/6 y devient 15/8, sans changer les notes.
+
+### Quantification sur une gamme
+
+136 gammes en 15 familles, avec recherche :
+
+- modes grecs ;
+- mineur harmonique, mineur mélodique et majeur harmonique, avec leurs modes ;
+- pentatoniques ;
+- **japonaises** (Hirajōshi, Kumoi, Iwato, In, In-sen, Yo, Ryūkyū, Ritsu, Ryo…) ;
+- chinoises et indonésiennes (Pelog, Slendro) ;
+- indiennes (thaats et rāgas) ;
+- Moyen-Orient (double harmonique, Hijaz, persane…) et Europe de l'Est ;
+- éthiopiennes et autres ;
+- blues et bebop ;
+- symétriques et modes de Messiaen ;
+- accords.
+
+Toutes sont ramenées à l'accord tempéré, c'est-à-dire aux 12 demi-tons du clavier. Avec une tonique **fixe**, chaque note jouée est ramenée sur la note la plus proche de la gamme, quelle que soit la touche, donc jamais de fausse note. Avec « suit la touche », la touche jouée devient la tonique. Les notes hors gamme sont assombries sur la grille et sur le piano.
+
+### Son, MIDI et horloge
+
 - **Son intégré** : 20 timbres General MIDI tirés de la banque fournie avec macOS, avec réverbe et volume.
 - **MIDI** :
   - l'app crée un **port virtuel « Arpège »**, visible comme entrée dans Logic, MainStage, Ableton, VCV Rack… ;
   - elle peut aussi sortir directement vers un appareil ;
   - les canaux d'entrée et de sortie se filtrent.
-- **Quantification sur une gamme** : 136 gammes en 15 familles, avec recherche :
-  - modes grecs ;
-  - mineur harmonique, mineur mélodique et majeur harmonique, avec leurs modes ;
-  - pentatoniques ;
-  - **japonaises** (Hirajōshi, Kumoi, Iwato, In, In-sen, Yo, Ryūkyū, Ritsu, Ryo…) ;
-  - chinoises et indonésiennes (Pelog, Slendro) ;
-  - indiennes (thaats et rāgas) ;
-  - Moyen-Orient (double harmonique, Hijaz, persane…) et Europe de l'Est ;
-  - éthiopiennes et autres ;
-  - blues et bebop ;
-  - symétriques et modes de Messiaen ;
-  - accords.
-
-  Toutes sont ramenées à l'accord tempéré, c'est-à-dire aux 12 demi-tons du clavier. Avec une tonique **fixe**, chaque note jouée est ramenée sur la note la plus proche de la gamme, quelle que soit la touche, donc jamais de fausse note. Avec « suit la touche », la touche jouée devient la tonique. Les notes hors gamme sont assombries sur la grille et sur le piano.
 - **Horloge MIDI** :
   - **externe** : Arpège suit l'horloge reçue sur l'entrée MIDI (Logic, boîte à rythmes, Digitakt…). Start, Stop et Continue le lancent, l'arrêtent ou le font reprendre, et le tempo reçu s'affiche. Une touche jouée part au prochain pas, calée sur l'horloge ;
   - **interne** : Arpège peut envoyer son horloge (24 impulsions par noire) avec Start et Stop, pour que d'autres machines le suivent.
-- **Sauvegarde automatique** dans `~/Library/Application Support/Arpege/arpege.json`.
+- **Sauvegarde automatique** dans `~/Library/Application Support/Arpege/arpege.json`. Les réglages et motifs des anciennes versions sont repris tels quels.
 
 ## Jouer
 
@@ -64,6 +104,7 @@ App native SwiftUI pour macOS 13 (Ventura) et plus récent, sur Apple Silicon co
 | Grille | Un clic pose la note, un second clic sur la même note éteint le pas, un glisser remplit plusieurs pas |
 | Bandes VÉL / DURÉE / PROBA / RAFALE | Cliquer ou glisser pour régler chaque pas. Un pas incertain a un contour pointillé sur la grille, et un ratchet découpe sa cellule en autant de frappes |
 | Bande LIEN | Un clic fait tourner : aucun lien → lié ⌒ → glissando ⟋. Sur la grille, une courbe relie les notes liées et un pointillé en pente montre le glissando |
+| Bouton MESURE | Préréglages, ou temps et valeur libres ; « Motif = 1 mesure » |
 | Barre CHAÎNE | « + motif » ajoute un motif à la fin de la chaîne, un clic sur une case le retire, On/Off joue la chaîne ou le motif choisi |
 | `⤓ .MID` | Clic : enregistrer en fichier MIDI · glisser : déposer le clip dans Live, Logic ou le Finder |
 | Nom du motif | Double-clic pour renommer, Entrée ou Échap pour valider |
@@ -74,6 +115,17 @@ App native SwiftUI pour macOS 13 (Ventura) et plus récent, sur Apple Silicon co
 Les touches sont reconnues par leur position physique. Sur un clavier QWERTY, ce sont donc les mêmes emplacements : `A S D F…` et `W E T Y U…`.
 
 Les octaves suivent la convention française : le Do central (MIDI 60) s'appelle Do 3.
+
+## Versions
+
+| Version | Nouveautés |
+|---|---|
+| 1.5 | Mesure réglable (3/4, 6/8, 15/16, 15/6…) |
+| 1.4 | Chaînage de motifs, notes liées, glissandos, numéros de pas, export MIDI avec glisser-déposer vers Ableton Live |
+| 1.3 | Probabilité et ratchets par pas |
+| 1.2 | Quantification sur 136 gammes |
+| 1.1 | Synchro horloge MIDI, entrée et sortie |
+| 1.0 | Première version |
 
 ## Construire
 
