@@ -1,0 +1,66 @@
+# Arpège
+
+**Séquenceur arpégiateur pour macOS** : tu dessines un motif, tu joues une touche, tout le motif suit.
+
+![Arpège en lecture](docs/screenshot.png)
+
+App native SwiftUI pour macOS 13 (Ventura) et plus récent, sur Apple Silicon comme sur Intel. Elle a un son intégré, sort en MIDI et se joue au clavier MIDI, à la souris ou au clavier de l'ordinateur.
+
+## Ce qu'elle fait
+
+- **Motif de 1 à 32 pas** : chaque pas est une note placée entre −12 et +12 demi-tons de la touche jouée. Chaque pas a aussi sa force de frappe (vélocité) et sa durée.
+- **Transposition à la touche** : la dernière touche tenue donne la tonalité. Les noms de notes de la grille changent pour montrer ce qui sonne vraiment. La touche « neutre », Do 3 par défaut, joue le motif tel qu'il est écrit.
+- **Deux modes** :
+  - **Maintien** : le motif continue quand on lâche la touche.
+  - **Touche** : le motif ne joue que tant qu'une touche est enfoncée.
+  - Avec l'option **relance**, chaque nouvelle touche fait repartir le motif au pas 1.
+- **Réglages de lecture** :
+  - tempo, avec un bouton TAP pour le taper ;
+  - vitesse des notes : 1/4, 1/8, 1/8T, 1/16, 1/16T, 1/32 ;
+  - swing ;
+  - sens : avant, arrière, aller-retour, hasard ;
+  - répétition du motif sur 1 à 4 octaves.
+- **8 motifs** (A à H), pré-remplis : montée, mineur, octaves, Berlin, trance, ritournelle, basse, vide.
+- **Outils sur le motif** : décaler, transposer d'un demi-ton, motif au hasard (pentatonique mineure), effacer, copier-coller, revenir au motif d'origine.
+- **Son intégré** : 20 timbres General MIDI tirés de la banque fournie avec macOS, avec réverbe et volume.
+- **MIDI** :
+  - l'app crée un **port virtuel « Arpège »**, visible comme entrée dans Logic, MainStage, Ableton, VCV Rack… ;
+  - elle peut aussi sortir directement vers un appareil ;
+  - les canaux d'entrée et de sortie se filtrent.
+- **Sauvegarde automatique** dans `~/Library/Application Support/Arpege/arpege.json`.
+
+## Jouer
+
+| Où | Quoi |
+|---|---|
+| Grille | Un clic pose la note, un second clic sur la même note éteint le pas, un glisser remplit plusieurs pas |
+| Bandes VÉL / DURÉE | Cliquer ou glisser pour régler chaque pas |
+| Piano à l'écran | Jouer à la souris (on peut glisser d'une touche à l'autre) |
+| Clavier de l'ordi (AZERTY) | `Q S D F G H J K L M` = touches blanches · `Z E T Y U O P` = touches noires |
+| | `W` / `X` = octave −/+ · `espace` = lecture/arrêt · `1`…`8` = motifs A…H |
+
+Les touches sont reconnues par leur position physique. Sur un clavier QWERTY, ce sont donc les mêmes emplacements : `A S D F…` et `W E T Y U…`.
+
+Les octaves suivent la convention française : le Do central (MIDI 60) s'appelle Do 3.
+
+## Construire
+
+Les seuls Command Line Tools suffisent, Xcode n'est pas nécessaire :
+
+```bash
+bash build_app.sh            # → build/Arpège.app
+bash build_app.sh --install  # copie aussi dans ~/Applications
+```
+
+L'app est signée « ad hoc », sans notarisation Apple. Au premier lancement d'une copie téléchargée, faire clic droit → **Ouvrir**.
+
+## Organisation du code
+
+| Fichier | Rôle |
+|---|---|
+| `Sequencer.swift` | Moteur de lecture, qui tourne en tâche de fond à haute priorité et s'appuie sur l'horloge précise de la machine (`mach_absolute_time`) : pas, swing, sens, octaves, fins de notes |
+| `MIDI.swift` | CoreMIDI : entrée, port virtuel, sortie vers un appareil |
+| `Synth.swift` | Son intégré : AVAudioUnitSampler, banque General MIDI du système (`gs_instruments.dls`), réverbe |
+| `Store.swift` | Motifs, réglages, sauvegarde JSON, clavier de l'ordinateur |
+| `Grid.swift` | Grille, bandes de réglage par pas, piano, dessinés avec `Canvas` |
+| `ContentView.swift`, `Theme.swift` | Interface et charte (noir, orange `#F97316`, Menlo) |
