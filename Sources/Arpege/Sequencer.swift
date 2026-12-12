@@ -10,10 +10,14 @@ import Foundation
 /// - externe : chaque pas tombe sur une impulsion F8 reçue (6 impulsions par
 ///   double-croche…) ; start FA / continue FB / stop FC pilotent la lecture.
 final class Sequencer {
-    struct Tick { let step: Int; let note: Int?; let root: Int; let octave: Int }
+    struct Tick { let step: Int; let note: Int?; let root: Int; let octave: Int; let pattern: Int; let chainPos: Int }
 
     private let lock = NSLock()
-    private var pattern: Pattern
+    private var patterns: [Pattern]
+    private var active = 0                      // motif en cours de lecture
+    private var chainPos = 0                    // place dans la chaîne
+    private var pattern: Pattern { patterns[min(active, patterns.count - 1)] }
+    private var tiedNote: Int?                  // note liée au pas précédent, encore tenue
     private var s: Settings { didSet { scaleMask = Scales.scale(s.scale).mask } }
     private var scaleMask: [Bool]
 
@@ -57,9 +61,10 @@ final class Sequencer {
         Double(ticks) * Double(timebase.numer) / Double(timebase.denom) / 1e9
     }
 
-    init(pattern: Pattern, settings: Settings, midi: MIDIIO, synth: Synth) {
-        self.pattern = pattern
+    init(patterns: [Pattern], settings: Settings, midi: MIDIIO, synth: Synth) {
+        self.patterns = patterns
         self.s = settings
+        self.active = min(settings.current, patterns.count - 1)
         self.scaleMask = Scales.scale(settings.scale).mask
         self.root = settings.refNote
         self.midi = midi
@@ -81,12 +86,15 @@ final class Sequencer {
 
     // MARK: - Commandes (n'importe quel fil)
 
-    func update(pattern: Pattern, settings: Settings) {
+    func update(patterns: [Pattern], settings: Settings) {
         lock.lock()
         let channelChanged = settings.outChannel != s.outChannel
         let clockChanged = settings.clock != s.clock || settings.sendClock != s.sendClock
-        self.pattern = pattern
+        self.patterns = patterns
         self.s = settings
+        // À l'arrêt, le motif choisi prend effet tout de suite ; en lecture,
+        // à la fin du passage en cours (voir fire).
+        if !playing { chainPos = 0; active = wantedPattern() }
         lock.unlock()
         if clockChanged { stop() } else if channelChanged { flushNotes() }
     }
@@ -293,13 +301,17 @@ final class Sequencer {
 
     /// Appelé verrou tenu.
     private func fire(_ now: UInt64) {
-        let len = max(1, pattern.length)
         if restart {
             restart = false
-            pos = s.direction == .backward ? len - 1 : 0
+            chainPos = 0
+            active = wantedPattern()
+            let l = max(1, pattern.length)
+            pos = s.direction == .backward ? l - 1 : 0
             pingDir = 1; oct = 0; count = 0
+            tiedNote = nil
             if !external { nextTime = now }
         }
+        let len = max(1, pattern.length)
         if pos >= len { pos = pos % len }
         if oct >= s.octaves { oct = 0 }
 
@@ -307,27 +319,55 @@ final class Sequencer {
         let sw = s.swing * 0.33
         let dur = count % 2 == 0 ? base * (1 + sw) : base * (1 - sw)
 
-        let idx = pos
+        let idx = pos, playedPattern = active, playedChainPos = chainPos
         let step = pattern.steps[idx]
-        var sounded: Int?
+        let stepOct = oct
         // Probabilité : le pas peut se taire à ce passage.
-        if step.on && (step.prob >= 1 || Double.random(in: 0..<1) < step.prob) {
-            let n = noteFor(step.note + oct * 12)
+        let sounds = step.on && (step.prob >= 1 || Double.random(in: 0..<1) < step.prob)
+        let n = noteFor(step.note + stepOct * 12)
+
+        // On avance d'abord : le lien a besoin de connaître le pas suivant
+        // (qui peut appartenir au motif suivant de la chaîne).
+        if advance(len) { nextPattern() }
+        let nextStep = pattern.steps[min(pos, pattern.length - 1)]
+        let target = noteFor(nextStep.note + oct * 12)
+
+        var sounded: Int?
+        if sounds {
             let r = max(1, min(Step.maxRatchet, step.ratchet))
-            if r == 1 {
-                strike(n, step.vel, s.outChannel, at: now,
-                       length: step.gate >= 0.99 ? dur * 1.02 : dur * step.gate)
-            } else {
+            let ch = s.outChannel
+            if r > 1 {
                 // Ratchet : r frappes régulières dans le pas, chacune bien détachée.
                 let sub = dur / Double(r)
                 let length = sub * min(step.gate, 0.85)
-                strike(n, step.vel, s.outChannel, at: now, length: length)
+                strike(n, step.vel, ch, at: now, length: length)
                 for i in 1..<r {
-                    ons.append((now + Sequencer.ticks(sub * Double(i)), n, step.vel, s.outChannel, length))
+                    ons.append((now + Sequencer.ticks(sub * Double(i)), n, step.vel, ch, length))
+                }
+            } else {
+                switch step.link {
+                case .tie:
+                    // Tient jusqu'au pas suivant (léger chevauchement = legato).
+                    play(n, step.vel, ch, at: now, length: dur + 0.012)
+                case .glide:
+                    let run = glissando(from: n, to: target)
+                    if run.isEmpty {
+                        play(n, step.vel, ch, at: now, length: dur * max(step.gate, 0.5))
+                    } else {
+                        let sub = dur / Double(run.count + 1)
+                        play(n, step.vel, ch, at: now, length: sub * 0.9)
+                        let v = max(1, Int(Double(step.vel) * 0.85))
+                        for (i, m) in run.enumerated() {
+                            ons.append((now + Sequencer.ticks(sub * Double(i + 1)), m, v, ch, sub * 0.9))
+                        }
+                    }
+                case .none:
+                    play(n, step.vel, ch, at: now, length: step.gate >= 0.99 ? dur * 1.02 : dur * step.gate)
                 }
             }
             sounded = n
         }
+        tiedNote = sounds && step.link == .tie && step.ratchet <= 1 ? n : nil
 
         if external {
             nextTime = .max              // le prochain pas viendra de l'horloge
@@ -336,31 +376,82 @@ final class Sequencer {
             nextTime += Sequencer.ticks(dur)
             if nextTime + Sequencer.ticks(0.25) < now { nextTime = now }   // rattrapage après un trou
         }
-        advance(len)
         count += 1
 
-        let tick = Tick(step: idx, note: sounded, root: root, octave: oct)
+        let tick = Tick(step: idx, note: sounded, root: root, octave: stepOct,
+                        pattern: playedPattern, chainPos: playedChainPos)
         DispatchQueue.main.async { [weak self] in self?.onTick?(tick) }
     }
 
-    private func advance(_ len: Int) {
+    /// Joue la note, sauf si elle prolonge la même note liée au pas précédent.
+    private func play(_ n: Int, _ vel: Int, _ ch: Int, at now: UInt64, length: Double) {
+        if let t = tiedNote, t == n, let i = offs.firstIndex(where: { $0.note == n }) {
+            offs[i].t = now + Sequencer.ticks(max(0.005, length))
+        } else {
+            strike(n, vel, ch, at: now, length: length)
+        }
+    }
+
+    /// Notes de passage d'un glissando, sans les extrémités : celles de la
+    /// gamme choisie, ou tous les demi-tons sans gamme (16 au plus).
+    private func glissando(from a: Int, to b: Int) -> [Int] {
+        guard abs(b - a) > 1 else { return [] }
+        let dir = b > a ? 1 : -1
+        let tonic = s.tonic < 0 ? root : s.tonic
+        let chromatic = s.scale == Scales.chromaticID
+        var run = [Int]()
+        var m = a + dir
+        while m != b {
+            if chromatic || scaleMask[((m - tonic) % 12 + 12) % 12] { run.append(m) }
+            m += dir
+        }
+        if run.count > 16 {
+            run = (0..<16).map { run[$0 * run.count / 16] }
+        }
+        return run.map(clampNote)
+    }
+
+    /// Avance d'un pas ; vrai à la fin d'un passage complet (toutes octaves jouées).
+    private func advance(_ len: Int) -> Bool {
         let octs = max(1, s.octaves)
         switch s.direction {
         case .forward:
             pos += 1
-            if pos >= len { pos = 0; oct = (oct + 1) % octs }
+            if pos >= len { pos = 0; oct = (oct + 1) % octs; return oct == 0 }
         case .backward:
             pos -= 1
-            if pos < 0 { pos = len - 1; oct = (oct + 1) % octs }
+            if pos < 0 { pos = len - 1; oct = (oct + 1) % octs; return oct == 0 }
         case .pingpong:
-            if len == 1 { oct = (oct + 1) % octs; return }
+            if len == 1 { oct = (oct + 1) % octs; return oct == 0 }
             pos += pingDir
-            if pos >= len { pingDir = -1; pos = len - 2 }
-            else if pos < 0 { pingDir = 1; pos = 1; oct = (oct + 1) % octs }
+            if pos >= len { pingDir = -1; pos = max(0, len - 2) }
+            else if pos < 0 { pingDir = 1; pos = min(1, len - 1); oct = (oct + 1) % octs; return oct == 0 }
         case .random:
             pos = Int.random(in: 0..<len)
-            if count % len == len - 1 { oct = Int.random(in: 0..<octs) }
+            if count % len == len - 1 { oct = Int.random(in: 0..<octs); return true }
         }
+        return false
+    }
+
+    // MARK: - Chaîne
+
+    private var chainActive: Bool { s.chainOn && !s.chain.isEmpty }
+
+    /// Motif voulu maintenant : celui de la chaîne, ou celui choisi.
+    private func wantedPattern() -> Int {
+        let i = chainActive ? s.chain[chainPos % s.chain.count] : s.current
+        return min(max(0, i), patterns.count - 1)
+    }
+
+    /// Fin d'un passage complet : motif suivant de la chaîne, ou motif mis en attente.
+    private func nextPattern() {
+        if chainActive { chainPos = (chainPos + 1) % s.chain.count }
+        let next = wantedPattern()
+        guard next != active || chainActive else { return }
+        active = next
+        let len = max(1, pattern.length)
+        pos = s.direction == .backward ? len - 1 : 0
+        pingDir = 1; oct = 0
     }
 
     // MARK: - Notes
@@ -401,6 +492,7 @@ final class Sequencer {
         let pending = offs
         offs = []
         ons = []
+        tiedNote = nil
         let ch = s.outChannel
         lock.unlock()
         for o in pending { noteOff(o.note, o.ch) }

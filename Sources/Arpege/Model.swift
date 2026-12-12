@@ -8,11 +8,14 @@ struct Step: Codable, Equatable {
     var gate: Double = 0.5     // 0.05 … 1 (1 = lié)
     var prob: Double = 1       // 0 … 1 : chance que le pas joue à chaque passage
     var ratchet: Int = 1       // 1 … 4 : notes en rafale dans le pas
+    var link: Link = .none     // liaison ou glissando vers le pas suivant
 
     static let maxRatchet = 4
 
-    init(on: Bool = true, note: Int = 0, vel: Int = 100, gate: Double = 0.5, prob: Double = 1, ratchet: Int = 1) {
-        self.on = on; self.note = note; self.vel = vel; self.gate = gate; self.prob = prob; self.ratchet = ratchet
+    init(on: Bool = true, note: Int = 0, vel: Int = 100, gate: Double = 0.5, prob: Double = 1,
+         ratchet: Int = 1, link: Link = .none) {
+        self.on = on; self.note = note; self.vel = vel; self.gate = gate; self.prob = prob
+        self.ratchet = ratchet; self.link = link
     }
 
     /// Décodage tolérant : les motifs des versions antérieures n'ont ni prob ni ratchet.
@@ -24,6 +27,22 @@ struct Step: Codable, Equatable {
         gate = (try? c.decodeIfPresent(Double.self, forKey: .gate)) ?? 0.5
         prob = (try? c.decodeIfPresent(Double.self, forKey: .prob)) ?? 1
         ratchet = (try? c.decodeIfPresent(Int.self, forKey: .ratchet)) ?? 1
+        link = (try? c.decodeIfPresent(Link.self, forKey: .link)) ?? .none
+    }
+}
+
+/// Ce qui relie un pas au suivant.
+enum Link: String, Codable, CaseIterable {
+    case none, tie, glide
+    /// tie : la note tient jusqu'au pas suivant (même hauteur = pas rejouée, sinon legato)
+    /// glide : glissando — les notes intermédiaires défilent jusqu'au pas suivant
+    var next: Link { self == .none ? .tie : (self == .tie ? .glide : .none) }
+    var label: String {
+        switch self {
+        case .none: return "Aucun lien"
+        case .tie: return "Lié au pas suivant"
+        case .glide: return "Glissando vers le pas suivant"
+        }
     }
 }
 
@@ -110,6 +129,8 @@ struct Settings: Codable, Equatable {
     var sendClock: Bool = false      // envoyer l'horloge MIDI (mode interne)
     var scale: String = Scales.chromaticID
     var tonic: Int = 0               // 0…11 (Do…Si), -1 = la touche jouée est la tonique
+    var chainOn: Bool = false        // jouer la chaîne de motifs
+    var chain: [Int] = []            // indices des motifs, dans l'ordre
 
     init() {}
 
@@ -128,6 +149,7 @@ struct Settings: Codable, Equatable {
         volume = v(.volume, d.volume); reverb = v(.reverb, d.reverb); current = v(.current, d.current)
         clock = v(.clock, d.clock); sendClock = v(.sendClock, d.sendClock)
         scale = v(.scale, d.scale); tonic = v(.tonic, d.tonic)
+        chainOn = v(.chainOn, d.chainOn); chain = v(.chain, d.chain)
     }
 }
 

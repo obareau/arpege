@@ -79,7 +79,8 @@ struct SequenceGrid: View {
             ctx.fill(Path(CGRect(x: x, y: 0, width: 1, height: size.height)),
                      with: .color(strong ? Theme.dim : Theme.line.opacity(0.7)))
         }
-        if live.step >= 0 && live.step < p.length {
+        let here = live.playing && live.pattern == store.settings.current   // ce motif joue-t-il ?
+        if here && live.step >= 0 && live.step < p.length {
             let r = CGRect(x: x0 + CGFloat(live.step) * colW, y: 0, width: colW, height: size.height)
             ctx.fill(Path(r), with: .color(Theme.ink.opacity(0.06)))
         }
@@ -101,7 +102,7 @@ struct SequenceGrid: View {
             }
             let r = Pattern.range.upperBound - (s.on ? shown : s.note)
             let cell = CGRect(x: x0 + CGFloat(c) * colW + 2, y: CGFloat(r) * rowH + 1.5,
-                              width: max(2, (colW - 4) * (s.on ? max(0.25, s.gate) : 1)),
+                              width: max(2, (colW - 4) * (s.on && s.link == .none ? max(0.25, s.gate) : 1)),
                               height: max(2, rowH - 3))
             let path = Path(roundedRect: cell, cornerRadius: min(4, rowH / 3))
             if s.on {
@@ -124,7 +125,7 @@ struct SequenceGrid: View {
                     ctx.stroke(path, with: .color(Theme.accent.opacity(0.8)),
                                style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
                 }
-                if c == live.step && live.playing {
+                if c == live.step && here {
                     ctx.stroke(path, with: .color(Theme.ink), lineWidth: 1.5)
                     var glow = ctx
                     glow.addFilter(.blur(radius: 6))
@@ -132,6 +133,32 @@ struct SequenceGrid: View {
                 }
             } else {
                 ctx.stroke(path, with: .color(Theme.dim), style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
+            }
+        }
+        // Liens : trait plein = lié, pointillé en pente = glissando vers le pas suivant.
+        func rowY(_ st: Step) -> CGFloat {
+            let played = store.quantized(root + st.note, root: root) - root
+            let r = Pattern.range.upperBound - min(Pattern.range.upperBound, max(Pattern.range.lowerBound, played))
+            return CGFloat(r) * rowH + rowH / 2
+        }
+        for c in 0..<p.length where p.steps[c].on && p.steps[c].link != .none {
+            let s = p.steps[c]
+            let nextC = (c + 1) % p.length
+            let x1 = x0 + CGFloat(c + 1) * colW - 2
+            let x2 = nextC == 0 ? min(x1 + colW * 0.35, size.width - 2) : x0 + CGFloat(nextC) * colW + 2
+            let y1 = rowY(s), y2 = rowY(p.steps[nextC])
+            var path = Path()
+            if s.link == .tie {
+                path.move(to: CGPoint(x: x1 - 4, y: y1))
+                path.addQuadCurve(to: CGPoint(x: x2 + 4, y: y2),
+                                  control: CGPoint(x: (x1 + x2) / 2, y: min(y1, y2) - rowH * 0.9))
+                ctx.stroke(path, with: .color(Theme.ink.opacity(0.85)), lineWidth: 1.5)
+            } else {
+                let start = CGPoint(x: x0 + CGFloat(c) * colW + colW * 0.25, y: y1)
+                path.move(to: start)
+                path.addLine(to: CGPoint(x: x2, y: y2))
+                ctx.stroke(path, with: .color(Theme.ink.opacity(0.85)),
+                           style: StrokeStyle(lineWidth: 1.5, dash: [3, 2]))
             }
         }
     }
@@ -162,7 +189,8 @@ struct StepLane: View {
                 for c in 0..<p.length {
                     let s = p.steps[c]
                     let v = value(s)
-                    let color = s.on ? (c == live.step && live.playing ? Theme.ink : Theme.accent.opacity(0.75))
+                    let here = live.playing && live.pattern == store.settings.current
+                    let color = s.on ? (c == live.step && here ? Theme.ink : Theme.accent.opacity(0.75))
                                      : Theme.dim.opacity(0.6)
                     if let seg = segments {
                         let n = Int((v * Double(seg - 1)).rounded()) + 1
@@ -287,5 +315,51 @@ struct PianoView: View {
             }
             if n == live.sounding { ctx.stroke(path, with: .color(Theme.ink), lineWidth: 2) }
         }
+    }
+}
+
+/// Bande des liens : un clic fait tourner aucun → lié ⌒ → glissando ⟋.
+struct LinkLane: View {
+    @ObservedObject var store: Store
+
+    var body: some View {
+        GeometryReader { g in
+            let p = store.current
+            let x0 = SequenceGrid.labelW
+            let colW = (g.size.width - x0) / CGFloat(p.length)
+            Canvas { ctx, size in
+                ctx.draw(Text(Theme.spaced("lien")).font(Theme.mono(8, .bold)).foregroundColor(Theme.muted),
+                         at: CGPoint(x: x0 - 6, y: size.height / 2), anchor: .trailing)
+                ctx.fill(Path(CGRect(x: x0, y: 0, width: size.width - x0, height: size.height)),
+                         with: .color(Color(hex: 0x101010)))
+                for c in 0..<p.length {
+                    let s = p.steps[c]
+                    let cell = CGRect(x: x0 + CGFloat(c) * colW + 3, y: 3, width: max(2, colW - 6), height: size.height - 6)
+                    if c % 4 == 0 {
+                        ctx.fill(Path(CGRect(x: x0 + CGFloat(c) * colW, y: 0, width: 1, height: size.height)),
+                                 with: .color(Theme.line))
+                    }
+                    guard s.link != .none else {
+                        ctx.fill(Path(ellipseIn: CGRect(x: cell.midX - 1.5, y: cell.midY - 1.5, width: 3, height: 3)),
+                                 with: .color(Theme.line))
+                        continue
+                    }
+                    ctx.fill(Path(roundedRect: cell, cornerRadius: 3),
+                             with: .color(s.on ? Theme.accent.opacity(0.22) : Theme.dim.opacity(0.3)))
+                    ctx.draw(Text(s.link == .tie ? "⌒ lié" : "⟋ gliss.")
+                                .font(Theme.mono(colW > 60 ? 9 : 8, .bold))
+                                .foregroundColor(s.on ? Theme.accent : Theme.muted),
+                             at: CGPoint(x: cell.midX, y: cell.midY))
+                }
+            }
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0).onEnded { v in
+                Focus.clear()
+                let col = Int((v.location.x - x0) / colW)
+                guard col >= 0, col < p.length else { return }
+                store.setStep(col) { $0.link = $0.link.next }
+            })
+        }
+        .help("Clic : aucun lien → lié au pas suivant → glissando vers le pas suivant")
     }
 }

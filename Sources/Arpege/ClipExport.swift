@@ -1,0 +1,203 @@
+import Foundation
+
+/// Rendu hors temps réel d'un motif (ou de la chaîne) en notes, puis en
+/// fichier MIDI standard (.mid, format 0, 480 tics par noire).
+///
+/// Reprend les règles du séquenceur : sens, octaves, swing, gamme, ratchets,
+/// liaisons, glissandos, chaîne. La probabilité n'est pas tirée au sort :
+/// tous les pas allumés sont écrits (on retouche ensuite dans le DAW).
+enum ClipExport {
+    static let ppq = 480
+
+    struct Note { var start: Int; var length: Int; let pitch: Int; let vel: Int }
+
+    struct Clip {
+        let notes: [Note]
+        let lengthTicks: Int
+        let name: String
+    }
+
+    /// Un cycle complet : le motif une fois (toutes octaves), ou toute la chaîne.
+    static func render(patterns: [Pattern], settings s: Settings, root: Int, chain: Bool) -> Clip {
+        let useChain = chain && !s.chain.isEmpty
+        let order = useChain ? s.chain.map { min(max(0, $0), patterns.count - 1) } : [min(s.current, patterns.count - 1)]
+        let mask = Scales.scale(s.scale).mask
+        let tonic = s.tonic < 0 ? root : s.tonic
+
+        func noteFor(_ offset: Int) -> Int {
+            let raw = root + offset
+            let q = s.scale == Scales.chromaticID ? raw : Scales.quantize(raw, mask: mask, tonic: tonic)
+            return min(127, max(0, q))
+        }
+
+        let stepTicks = Double(ppq) * s.rate.beats
+        let sw = s.swing * 0.33
+        var gen = SystemRandomNumberGenerator()
+
+        // 1. Liste des pas joués dans l'ordre (motif, pas, octave)
+        var seq: [(pat: Int, step: Int, oct: Int)] = []
+        for p in order {
+            let len = max(1, patterns[p].length)
+            var pos = s.direction == .backward ? len - 1 : 0, ping = 1, oct = 0, count = 0
+            let octs = max(1, s.octaves)
+            var guardCount = 0
+            while guardCount < 4096 {
+                guardCount += 1
+                seq.append((p, pos, oct))
+                var end = false
+                switch s.direction {
+                case .forward:
+                    pos += 1; if pos >= len { pos = 0; oct = (oct + 1) % octs; end = oct == 0 }
+                case .backward:
+                    pos -= 1; if pos < 0 { pos = len - 1; oct = (oct + 1) % octs; end = oct == 0 }
+                case .pingpong:
+                    if len == 1 { oct = (oct + 1) % octs; end = oct == 0 }
+                    else {
+                        pos += ping
+                        if pos >= len { ping = -1; pos = max(0, len - 2) }
+                        else if pos < 0 { ping = 1; pos = min(1, len - 1); oct = (oct + 1) % octs; end = oct == 0 }
+                    }
+                case .random:
+                    pos = Int.random(in: 0..<len, using: &gen)
+                    if count % len == len - 1 { oct = Int.random(in: 0..<octs, using: &gen); end = true }
+                }
+                count += 1
+                if end { break }
+            }
+        }
+
+        // 2. Notes
+        var notes: [Note] = []
+        var t = 0.0
+        var tied: Int?            // index dans notes de la note liée encore ouverte
+        for (k, e) in seq.enumerated() {
+            let dur = k % 2 == 0 ? stepTicks * (1 + sw) : stepTicks * (1 - sw)
+            let step = patterns[e.pat].steps[e.step]
+            let start = Int(t.rounded())
+            defer { t += dur }
+            guard step.on else { tied = nil; continue }
+            let n = noteFor(step.note + e.oct * 12)
+            let next = seq[(k + 1) % seq.count]
+            let target = noteFor(patterns[next.pat].steps[next.step].note + next.oct * 12)
+            let r = max(1, min(Step.maxRatchet, step.ratchet))
+
+            func add(_ at: Double, _ len: Double, _ pitch: Int, _ vel: Int) {
+                notes.append(Note(start: Int(at.rounded()), length: max(1, Int(len.rounded())), pitch: pitch, vel: vel))
+            }
+
+            if r > 1 {
+                let sub = dur / Double(r)
+                for i in 0..<r { add(t + sub * Double(i), sub * min(step.gate, 0.85), n, step.vel) }
+                tied = nil
+                continue
+            }
+            // Liaison même hauteur : on allonge la note précédente.
+            if let i = tied, notes[i].pitch == n {
+                let length: Double = step.link == .tie ? dur : (step.link == .glide ? dur * 0.9 : dur * step.gate)
+                notes[i].length = start + Int(length.rounded()) - notes[i].start
+                tied = step.link == .tie ? i : nil
+                continue
+            }
+            switch step.link {
+            case .tie:
+                add(t, dur + 10, n, step.vel)            // léger chevauchement = legato
+                tied = notes.count - 1
+            case .glide:
+                let run = glissando(from: n, to: target, mask: mask, tonic: tonic,
+                                    chromatic: s.scale == Scales.chromaticID)
+                let sub = dur / Double(run.count + 1)
+                add(t, sub * 0.9, n, step.vel)
+                for (i, m) in run.enumerated() {
+                    add(t + sub * Double(i + 1), sub * 0.9, m, max(1, Int(Double(step.vel) * 0.85)))
+                }
+                tied = nil
+            case .none:
+                add(t, step.gate >= 0.99 ? dur : dur * step.gate, n, step.vel)
+                tied = nil
+            }
+        }
+        // Comme en direct : une note est coupée quand la même hauteur est rejouée
+        // (deux notes identiques qui se chevauchent sont ambiguës dans un .mid).
+        notes.sort { ($0.start, $0.pitch) < ($1.start, $1.pitch) }
+        var lastOfPitch: [Int: Int] = [:]
+        for i in notes.indices {
+            if let j = lastOfPitch[notes[i].pitch], notes[j].start + notes[j].length > notes[i].start {
+                notes[j].length = max(1, notes[i].start - notes[j].start)
+            }
+            lastOfPitch[notes[i].pitch] = i
+        }
+        let total = Int(t.rounded())
+        let name = useChain
+            ? "Arpège chaîne " + order.map { String(UnicodeScalar(65 + $0)!) }.joined()
+            : "Arpège " + patterns[order[0]].name
+        return Clip(notes: notes, lengthTicks: total, name: name)
+    }
+
+    static func glissando(from a: Int, to b: Int, mask: [Bool], tonic: Int, chromatic: Bool) -> [Int] {
+        guard abs(b - a) > 1 else { return [] }
+        let dir = b > a ? 1 : -1
+        var run = [Int]()
+        var m = a + dir
+        while m != b {
+            if chromatic || mask[((m - tonic) % 12 + 12) % 12] { run.append(m) }
+            m += dir
+        }
+        if run.count > 16 { run = (0..<16).map { run[$0 * run.count / 16] } }
+        return run.map { min(127, max(0, $0)) }
+    }
+
+    // MARK: - Fichier MIDI standard
+
+    static func midiFile(_ clip: Clip, bpm: Double, channel: Int) -> Data {
+        var track = Data()
+        func vlq(_ v: Int) {
+            var v = max(0, v)
+            var bytes = [UInt8(v & 0x7F)]
+            v >>= 7
+            while v > 0 { bytes.insert(UInt8(v & 0x7F) | 0x80, at: 0); v >>= 7 }
+            track.append(contentsOf: bytes)
+        }
+        func meta(_ type: UInt8, _ payload: [UInt8]) {
+            vlq(0); track.append(contentsOf: [0xFF, type]); vlq(payload.count); track.append(contentsOf: payload)
+        }
+        meta(0x03, Array(clip.name.utf8))                                   // nom de piste
+        let mpq = Int((60_000_000 / max(20, bpm)).rounded())
+        meta(0x51, [UInt8((mpq >> 16) & 0xFF), UInt8((mpq >> 8) & 0xFF), UInt8(mpq & 0xFF)])
+        meta(0x58, [4, 2, 24, 8])                                           // 4/4
+
+        // Événements : à tic égal, les fins de note passent avant les débuts.
+        var events: [(tick: Int, order: Int, bytes: [UInt8])] = []
+        let ch = UInt8((channel - 1) & 0x0F)
+        for n in clip.notes {
+            events.append((n.start, 1, [0x90 | ch, UInt8(n.pitch), UInt8(max(1, min(127, n.vel)))]))
+            events.append((n.start + n.length, 0, [0x80 | ch, UInt8(n.pitch), 0]))
+        }
+        events.sort { ($0.tick, $0.order) < ($1.tick, $1.order) }
+        var last = 0
+        for e in events {
+            vlq(e.tick - last); last = e.tick
+            track.append(contentsOf: e.bytes)
+        }
+        vlq(max(0, clip.lengthTicks - last))                                // fin calée sur la longueur du clip
+        track.append(contentsOf: [0xFF, 0x2F, 0x00])
+
+        var file = Data("MThd".utf8)
+        file.append(contentsOf: [0, 0, 0, 6, 0, 0, 0, 1, UInt8(ppq >> 8), UInt8(ppq & 0xFF)])
+        file.append(Data("MTrk".utf8))
+        let n = track.count
+        file.append(contentsOf: [UInt8((n >> 24) & 0xFF), UInt8((n >> 16) & 0xFF), UInt8((n >> 8) & 0xFF), UInt8(n & 0xFF)])
+        file.append(track)
+        return file
+    }
+
+    /// Écrit le clip dans un fichier temporaire (pour le glisser-déposer).
+    static func temporaryFile(_ clip: Clip, bpm: Double, channel: Int, keyName: String) -> URL? {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("Arpege-clips", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let safe = (clip.name + " " + keyName)
+            .replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
+        let url = dir.appendingPathComponent(safe + ".mid")
+        do { try midiFile(clip, bpm: bpm, channel: channel).write(to: url, options: .atomic); return url }
+        catch { return nil }
+    }
+}

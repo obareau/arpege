@@ -9,7 +9,7 @@ struct ContentView: View {
             Rectangle().fill(Theme.line).frame(height: 1)
             HStack(spacing: 0) {
                 VStack(spacing: 10) {
-                    PatternBar(store: store)
+                    PatternBar(store: store, live: store.live)
                     SequenceGrid(store: store, live: store.live)
                         .frame(minHeight: 250)
                     StepLane(store: store, live: store.live, title: "vél",
@@ -33,9 +33,11 @@ struct ContentView: View {
                              caption: { $0.ratchet > 1 ? "×\($0.ratchet)" : nil })
                         .frame(height: 32)
                         .help("Ratchet : nombre de notes en rafale dans le pas (1 à 4)")
+                    LinkLane(store: store)
+                        .frame(height: 22)
                     KeyboardHint(store: store, live: store.live)
                     PianoView(store: store, live: store.live)
-                        .frame(height: 92)
+                        .frame(height: 80)
                 }
                 .padding(14)
                 Rectangle().fill(Theme.line).frame(width: 1)
@@ -204,23 +206,30 @@ struct RootDisplay: View {
 
 struct PatternBar: View {
     @ObservedObject var store: Store
+    @ObservedObject var live: Live
 
     var body: some View {
         VStack(spacing: 8) {
             HStack(spacing: 6) {
                 ForEach(0..<store.patterns.count, id: \.self) { i in
                     let on = i == store.settings.current
+                    let playingHere = live.playing && live.pattern == i
+                    let waiting = live.playing && on && !playingHere
                     Button(action: { store.settings.current = i }) {
                         HStack(spacing: 6) {
+                            if playingHere { Text("▶").font(Theme.mono(8)).foregroundStyle(Theme.accent) }
                             Text(String(UnicodeScalar(65 + i)!)).font(Theme.mono(11, .bold))
                             Text(store.patterns[i].name).font(Theme.mono(10)).lineLimit(1)
+                            if waiting { Text("…").font(Theme.mono(10, .bold)).foregroundStyle(Theme.accent) }
                         }
                     }
                     .buttonStyle(ArpButtonStyle(active: on, compact: true))
-                    .help("Motif \(String(UnicodeScalar(65 + i)!)) — touches 1 à 8 de la rangée des chiffres")
+                    .help(waiting ? "En attente : prendra le relais à la fin du motif en cours"
+                                  : "Motif \(String(UnicodeScalar(65 + i)!)) — touches 1 à 8 de la rangée des chiffres")
                 }
                 Spacer()
             }
+            ChainBar(store: store, live: live)
             HStack(spacing: 8) {
                 PatternName(store: store)
 
@@ -242,6 +251,7 @@ struct PatternBar: View {
                     Button("↺") { store.resetPattern() }.help("Revenir au motif d'origine")
                 }
                 .buttonStyle(ArpButtonStyle(compact: true))
+                MIDIExportButton(store: store)
             }
         }
     }
@@ -458,5 +468,80 @@ struct ClockSection: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
+    }
+}
+
+/// La chaîne : A A B C… jouée en boucle, un passage complet par motif.
+struct ChainBar: View {
+    @ObservedObject var store: Store
+    @ObservedObject var live: Live
+
+    private func letter(_ i: Int) -> String { String(UnicodeScalar(65 + i)!) }
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text(Theme.spaced("chaîne"))
+                .font(Theme.mono(8, .bold))
+                .foregroundStyle(store.settings.chainOn ? Theme.accent : Theme.muted)
+                .fixedSize()
+            Seg(options: [true, false], value: $store.settings.chainOn,
+                label: { $0 ? "On" : "Off" },
+                help: { $0 ? "Joue la chaîne en boucle (l'éditeur suit le motif qui joue)" : "Joue le motif choisi" })
+                .frame(width: 72)
+                .disabled(store.settings.chain.isEmpty)
+                .opacity(store.settings.chain.isEmpty ? 0.4 : 1)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 3) {
+                    ForEach(Array(store.settings.chain.enumerated()), id: \.offset) { k, i in
+                        let now = store.settings.chainOn && live.playing && live.chainPos == k
+                        Button(letter(i)) { store.chainRemove(at: k) }
+                            .buttonStyle(ArpButtonStyle(active: now, prominent: now, compact: true))
+                            .help("Clic pour retirer de la chaîne")
+                    }
+                    if store.settings.chain.isEmpty {
+                        Text("Ajoute des motifs avec « + » pour les enchaîner")
+                            .font(Theme.mono(9)).foregroundStyle(Theme.muted)
+                    }
+                }
+            }
+            ArpMenu(title: "+ motif",
+                    items: (0..<store.patterns.count).map { i in
+                        ("\(letter(i)) · \(store.patterns[i].name)", { store.chainAppend(i) })
+                    },
+                    selected: "")
+                .frame(width: 96)
+            Button("Vider") { store.settings.chain = []; store.settings.chainOn = false }
+                .buttonStyle(ArpButtonStyle(compact: true))
+                .disabled(store.settings.chain.isEmpty)
+        }
+        .frame(height: 24)
+    }
+}
+
+/// Clic : enregistre un .mid. Glisser : dépose le clip dans Ableton Live,
+/// Logic, le Finder… (le DAW en fait directement un clip MIDI).
+struct MIDIExportButton: View {
+    @ObservedObject var store: Store
+
+    var body: some View {
+        let chain = store.settings.chainOn && !store.settings.chain.isEmpty
+        HStack(spacing: 5) {
+            Image(systemName: "line.3.horizontal")
+                .font(.system(size: 9, weight: .bold))
+                .foregroundStyle(Theme.bg.opacity(0.6))
+            Text(chain ? "⤓ CHAÎNE .MID" : "⤓ .MID")
+                .font(Theme.mono(10, .bold))
+                .foregroundStyle(Theme.bg)
+        }
+        .padding(.horizontal, 8)
+        .frame(height: 22)
+        .background(RoundedRectangle(cornerRadius: 4).fill(Theme.accent))
+        .contentShape(Rectangle())
+        .onTapGesture { store.exportMIDI() }
+        .onDrag {
+            guard let url = store.clipFile() else { return NSItemProvider() }
+            return NSItemProvider(contentsOf: url) ?? NSItemProvider()
+        }
+        .help("Clic : enregistrer en fichier MIDI.  Glisser : déposer le clip dans Ableton Live, Logic ou le Finder.")
     }
 }

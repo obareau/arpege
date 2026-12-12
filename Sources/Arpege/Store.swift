@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import UniformTypeIdentifiers
 import SwiftUI
 
 /// État vivant, rafraîchi à chaque pas : séparé du Store pour que la lecture
@@ -12,6 +13,8 @@ final class Live: ObservableObject {
     @Published var playing = false
     @Published var held: [Int] = []
     @Published var extBpm: Double?        // tempo de l'horloge MIDI reçue
+    @Published var pattern = 0            // motif en cours de lecture
+    @Published var chainPos = 0           // place dans la chaîne
 }
 
 final class Store: ObservableObject {
@@ -38,11 +41,17 @@ final class Store: ObservableObject {
         let set = saved?.settings ?? Settings()
         patterns = pats
         settings = set
-        seq = Sequencer(pattern: pats[min(set.current, pats.count - 1)], settings: set, midi: midi, synth: synth)
+        seq = Sequencer(patterns: pats, settings: set, midi: midi, synth: synth)
         live.root = set.refNote
 
-        seq.onTick = { [weak live] t in
+        seq.onTick = { [weak self, weak live] t in
             guard let live else { return }
+            live.pattern = t.pattern
+            live.chainPos = t.chainPos
+            // En chaîne, l'éditeur suit le motif qui joue.
+            if let self, self.settings.chainOn, !self.settings.chain.isEmpty, self.settings.current != t.pattern {
+                self.settings.current = t.pattern
+            }
             live.step = t.step
             live.sounding = t.note
             live.root = t.root
@@ -93,7 +102,7 @@ final class Store: ObservableObject {
     // MARK: - Changements
 
     private func changed(old: Settings? = nil) {
-        seq.update(pattern: patterns[settings.current], settings: settings)
+        seq.update(patterns: patterns, settings: settings)
         if let old {
             if old.program != settings.program { synth.setProgram(settings.program) }
             if old.volume != settings.volume { synth.setVolume(settings.volume) }
@@ -239,6 +248,45 @@ final class Store: ObservableObject {
         guard var c = clipboard else { return }
         c.name = current.name
         current = c
+    }
+
+    // MARK: - Export MIDI
+
+    /// La chaîne si elle est active, sinon le motif affiché ; dans la tonalité
+    /// de la touche jouée en dernier.
+    func makeClip() -> ClipExport.Clip {
+        ClipExport.render(patterns: patterns, settings: settings, root: live.root,
+                          chain: settings.chainOn && !settings.chain.isEmpty)
+    }
+
+    func clipFile() -> URL? {
+        ClipExport.temporaryFile(makeClip(), bpm: live.extBpm ?? settings.bpm,
+                                 channel: settings.outChannel, keyName: NoteName.name(live.root))
+    }
+
+    func exportMIDI() {
+        let clip = makeClip()
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.midi]
+        panel.nameFieldStringValue = clip.name + " " + NoteName.name(live.root) + ".mid"
+        panel.title = "Exporter en fichier MIDI"
+        panel.message = "Un cycle complet, dans la tonalité de la touche jouée (\(NoteName.name(live.root)))."
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        try? ClipExport.midiFile(clip, bpm: live.extBpm ?? settings.bpm, channel: settings.outChannel)
+            .write(to: url, options: .atomic)
+    }
+
+    // MARK: - Chaîne
+
+    func chainAppend(_ i: Int) {
+        guard settings.chain.count < 32 else { return }
+        settings.chain.append(i)
+    }
+
+    func chainRemove(at k: Int) {
+        guard settings.chain.indices.contains(k) else { return }
+        settings.chain.remove(at: k)
+        if settings.chain.isEmpty { settings.chainOn = false }
     }
 
     func resetPattern() {

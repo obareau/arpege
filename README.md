@@ -15,7 +15,10 @@ App native SwiftUI pour macOS 13 (Ventura) et plus récent, sur Apple Silicon co
 - **Motif de 1 à 32 pas** : chaque pas est une note placée entre −12 et +12 demi-tons de la touche jouée. Chaque pas a aussi :
   - sa force de frappe (vélocité) et sa durée ;
   - sa **probabilité** : la chance, de 0 à 100 %, qu'il joue à chaque passage ;
-  - son **ratchet** : 1 à 4 notes en rafale dans le pas.
+  - son **ratchet** : 1 à 4 notes en rafale dans le pas ;
+  - son **lien** vers le pas suivant : **lié** (la note tient jusqu'au pas suivant, sans être rejouée si c'est la même) ou **glissando** (un glissé vers la note suivante, par les notes de la gamme choisie, ou par tous les demi-tons sans gamme).
+- **Chaînage de motifs** : une suite comme `A A B C`, jouée en boucle, un passage complet par motif. L'éditeur suit le motif qui joue. Hors chaîne, choisir un motif pendant la lecture le met en attente : il prend le relais à la fin du motif en cours.
+- **Export MIDI** : le bouton `⤓ .MID` enregistre un cycle complet en fichier MIDI standard (le motif affiché, ou toute la chaîne si elle est active), dans la tonalité de la dernière touche jouée et au tempo du moment. **Glisser ce bouton** dans Ableton Live le dépose directement comme clip MIDI dans une piste. Cela marche aussi vers Logic, Bitwig ou le Finder.
 - **Transposition à la touche** : la dernière touche tenue donne la tonalité. Les noms de notes de la grille changent pour montrer ce qui sonne vraiment. La touche « neutre », Do 3 par défaut, joue le motif tel qu'il est écrit.
 - **Deux modes** :
   - **Maintien** : le motif continue quand on lâche la touche.
@@ -59,6 +62,9 @@ App native SwiftUI pour macOS 13 (Ventura) et plus récent, sur Apple Silicon co
 |---|---|
 | Grille | Un clic pose la note, un second clic sur la même note éteint le pas, un glisser remplit plusieurs pas |
 | Bandes VÉL / DURÉE / PROBA / RAFALE | Cliquer ou glisser pour régler chaque pas. Un pas incertain a un contour pointillé sur la grille, et un ratchet découpe sa cellule en autant de frappes |
+| Bande LIEN | Un clic fait tourner : aucun lien → lié ⌒ → glissando ⟋. Sur la grille, une courbe relie les notes liées et un pointillé en pente montre le glissando |
+| Barre CHAÎNE | « + motif » ajoute un motif à la fin de la chaîne, un clic sur une case le retire, On/Off joue la chaîne ou le motif choisi |
+| `⤓ .MID` | Clic : enregistrer en fichier MIDI · glisser : déposer le clip dans Live, Logic ou le Finder |
 | Nom du motif | Double-clic pour renommer, Entrée ou Échap pour valider |
 | Piano à l'écran | Jouer à la souris (on peut glisser d'une touche à l'autre) |
 | Clavier de l'ordi (AZERTY) | `Q S D F G H J K L M` = touches blanches · `Z E T Y U O P` = touches noires |
@@ -83,7 +89,8 @@ L'app est signée « ad hoc », sans notarisation Apple. Au premier lancement d'
 
 | Fichier | Rôle |
 |---|---|
-| `Sequencer.swift` | Moteur de lecture, qui tourne en tâche de fond à haute priorité et s'appuie sur l'horloge précise de la machine (`mach_absolute_time`) : pas, swing, sens, octaves, fins de notes |
+| `Sequencer.swift` | Moteur de lecture, qui tourne en tâche de fond à haute priorité et s'appuie sur l'horloge précise de la machine (`mach_absolute_time`) : pas, swing, sens, octaves, fins de notes, liaisons, glissandos, chaîne |
+| `ClipExport.swift` | Rendu d'un motif ou de la chaîne en fichier MIDI standard (format 0, 480 tics par noire) |
 | `MIDI.swift` | CoreMIDI : entrée, port virtuel, sortie vers un appareil |
 | `Synth.swift` | Son intégré : AVAudioUnitSampler, banque General MIDI du système (`gs_instruments.dls`), réverbe |
 | `Store.swift` | Motifs, réglages, sauvegarde JSON, clavier de l'ordinateur |
