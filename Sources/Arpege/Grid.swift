@@ -363,3 +363,32 @@ struct LinkLane: View {
         .help("Clic : aucun lien → lié au pas suivant → glissando vers le pas suivant")
     }
 }
+
+/// Numéros de pas au-dessus de la grille ; le pas joué s'allume.
+struct StepNumbers: View {
+    @ObservedObject var store: Store
+    @ObservedObject var live: Live
+
+    var body: some View {
+        Canvas { ctx, size in
+            let p = store.current
+            let x0 = SequenceGrid.labelW
+            let colW = (size.width - x0) / CGFloat(p.length)
+            let here = live.playing && live.pattern == store.settings.current
+            ctx.draw(Text(Theme.spaced("pas")).font(Theme.mono(8, .bold)).foregroundColor(Theme.muted),
+                     at: CGPoint(x: x0 - 6, y: size.height / 2), anchor: .trailing)
+            for c in 0..<p.length {
+                let rect = CGRect(x: x0 + CGFloat(c) * colW + 1, y: 0, width: colW - 2, height: size.height)
+                let now = here && c == live.step
+                if now {
+                    ctx.fill(Path(roundedRect: rect, cornerRadius: 3), with: .color(Theme.accent))
+                }
+                let beat = c % 4 == 0
+                let color: Color = now ? Theme.bg : (beat ? Theme.ink : Theme.muted)
+                ctx.draw(Text("\(c + 1)").font(Theme.mono(colW < 22 ? 8 : 10, beat ? .bold : .regular))
+                            .foregroundColor(color),
+                         at: CGPoint(x: rect.midX, y: rect.midY))
+            }
+        }
+    }
+}

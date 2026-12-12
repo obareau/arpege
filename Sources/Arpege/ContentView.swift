@@ -10,8 +10,12 @@ struct ContentView: View {
             HStack(spacing: 0) {
                 VStack(spacing: 10) {
                     PatternBar(store: store, live: store.live)
-                    SequenceGrid(store: store, live: store.live)
-                        .frame(minHeight: 250)
+                    VStack(spacing: 2) {
+                        StepNumbers(store: store, live: store.live)
+                            .frame(height: 16)
+                        SequenceGrid(store: store, live: store.live)
+                            .frame(minHeight: 240)
+                    }
                     StepLane(store: store, live: store.live, title: "vél",
                              value: { Double($0.vel) / 127 },
                              set: { s, f in s.vel = max(1, Int((f * 127).rounded())) })
@@ -479,42 +483,107 @@ struct ChainBar: View {
     private func letter(_ i: Int) -> String { String(UnicodeScalar(65 + i)!) }
 
     var body: some View {
-        HStack(spacing: 6) {
-            Text(Theme.spaced("chaîne"))
-                .font(Theme.mono(8, .bold))
-                .foregroundStyle(store.settings.chainOn ? Theme.accent : Theme.muted)
-                .fixedSize()
-            Seg(options: [true, false], value: $store.settings.chainOn,
-                label: { $0 ? "On" : "Off" },
-                help: { $0 ? "Joue la chaîne en boucle (l'éditeur suit le motif qui joue)" : "Joue le motif choisi" })
-                .frame(width: 72)
-                .disabled(store.settings.chain.isEmpty)
-                .opacity(store.settings.chain.isEmpty ? 0.4 : 1)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 3) {
-                    ForEach(Array(store.settings.chain.enumerated()), id: \.offset) { k, i in
-                        let now = store.settings.chainOn && live.playing && live.chainPos == k
-                        Button(letter(i)) { store.chainRemove(at: k) }
-                            .buttonStyle(ArpButtonStyle(active: now, prominent: now, compact: true))
-                            .help("Clic pour retirer de la chaîne")
+        let chain = store.settings.chain
+        let on = store.settings.chainOn && !chain.isEmpty
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(Theme.spaced("chaîne"))
+                    .font(Theme.mono(9, .bold))
+                    .foregroundStyle(on ? Theme.accent : Theme.ink)
+                Seg(options: [true, false], value: $store.settings.chainOn,
+                    label: { $0 ? "On" : "Off" },
+                    help: { $0 ? "Joue la chaîne en boucle (l'éditeur suit le motif qui joue)" : "Joue le motif choisi" })
+                    .frame(width: 76)
+                    .disabled(chain.isEmpty)
+                    .opacity(chain.isEmpty ? 0.4 : 1)
+            }
+            .fixedSize()
+
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 4) {
+                        if chain.isEmpty {
+                            Text("Vide : ajoute des motifs avec « + motif » pour les jouer à la suite (ex. A A B C)")
+                                .font(Theme.mono(10)).foregroundStyle(Theme.muted)
+                                .padding(.leading, 4)
+                        }
+                        ForEach(Array(chain.enumerated()), id: \.offset) { k, i in
+                            if k > 0 {
+                                Text("›").font(Theme.mono(12, .bold)).foregroundStyle(Theme.muted)
+                            }
+                            ChainSlot(index: k, letter: letter(i),
+                                      name: store.patterns[min(i, store.patterns.count - 1)].name,
+                                      playing: on && live.playing && live.chainPos == k,
+                                      dimmed: !on,
+                                      remove: { store.chainRemove(at: k) })
+                                .id(k)
+                        }
+                        if !chain.isEmpty {
+                            Text("↻").font(Theme.mono(13, .bold))
+                                .foregroundStyle(on ? Theme.accent : Theme.muted)
+                                .help("La chaîne repart au début")
+                        }
                     }
-                    if store.settings.chain.isEmpty {
-                        Text("Ajoute des motifs avec « + » pour les enchaîner")
-                            .font(Theme.mono(9)).foregroundStyle(Theme.muted)
-                    }
+                    .padding(.vertical, 2)
+                }
+                .onChange(of: live.chainPos) { k in
+                    if on { withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(k, anchor: .center) } }
                 }
             }
-            ArpMenu(title: "+ motif",
-                    items: (0..<store.patterns.count).map { i in
-                        ("\(letter(i)) · \(store.patterns[i].name)", { store.chainAppend(i) })
-                    },
-                    selected: "")
-                .frame(width: 96)
-            Button("Vider") { store.settings.chain = []; store.settings.chainOn = false }
-                .buttonStyle(ArpButtonStyle(compact: true))
-                .disabled(store.settings.chain.isEmpty)
+
+            VStack(spacing: 4) {
+                ArpMenu(title: "+ motif",
+                        items: (0..<store.patterns.count).map { i in
+                            ("\(letter(i)) · \(store.patterns[i].name)", { store.chainAppend(i) })
+                        },
+                        selected: "")
+                    .frame(width: 96)
+                Button("Vider") { store.settings.chain = []; store.settings.chainOn = false }
+                    .buttonStyle(ArpButtonStyle(compact: true))
+                    .frame(width: 96)
+                    .disabled(chain.isEmpty)
+            }
         }
-        .frame(height: 24)
+        .padding(8)
+        .background(RoundedRectangle(cornerRadius: 6).fill(Color(hex: 0x111111)))
+        .overlay(RoundedRectangle(cornerRadius: 6)
+            .stroke(on ? Theme.accent.opacity(0.6) : Theme.line, lineWidth: 1))
+    }
+}
+
+/// Une case de la chaîne : sa place, la lettre du motif, son nom.
+struct ChainSlot: View {
+    let index: Int
+    let letter: String
+    let name: String
+    let playing: Bool
+    let dimmed: Bool
+    let remove: () -> Void
+    @Local private var hover = false
+
+    var body: some View {
+        Button(action: remove) {
+            VStack(spacing: 1) {
+                Text("\(index + 1)")
+                    .font(Theme.mono(8))
+                    .foregroundStyle(playing ? Theme.bg.opacity(0.7) : Theme.muted)
+                Text(hover ? "×" : letter)
+                    .font(Theme.mono(15, .bold))
+                Text(name)
+                    .font(Theme.mono(8))
+                    .lineLimit(1)
+                    .foregroundStyle(playing ? Theme.bg.opacity(0.8) : Theme.muted)
+            }
+            .frame(width: 54, height: 46)
+            .foregroundStyle(playing ? Theme.bg : (dimmed ? Theme.muted : Theme.ink))
+            .background(RoundedRectangle(cornerRadius: 4).fill(playing ? Theme.accent : Theme.panel))
+            .overlay(RoundedRectangle(cornerRadius: 4)
+                .stroke(playing ? Theme.accent : (hover ? Theme.accent.opacity(0.6) : Theme.line), lineWidth: 1))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hover = $0 }
+        .help("Place \(index + 1) : motif \(letter). Clic pour le retirer de la chaîne")
     }
 }
 
