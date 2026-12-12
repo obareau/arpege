@@ -133,6 +133,7 @@ struct Settings: Codable, Equatable {
     var chain: [Int] = []            // indices des motifs, dans l'ordre
     var sigNum: Int = 4              // mesure : nombre de temps…
     var sigDen: Int = 4              // … et valeur du temps (4 = noire, 8 = croche…)
+    var libStyle: Bool = true        // bibliothèque : charger aussi tempo, division, timbre…
 
     init() {}
 
@@ -153,6 +154,7 @@ struct Settings: Codable, Equatable {
         scale = v(.scale, d.scale); tonic = v(.tonic, d.tonic)
         chainOn = v(.chainOn, d.chainOn); chain = v(.chain, d.chain)
         sigNum = v(.sigNum, d.sigNum); sigDen = v(.sigDen, d.sigDen)
+        libStyle = v(.libStyle, d.libStyle)
     }
 }
 

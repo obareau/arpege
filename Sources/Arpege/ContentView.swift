@@ -237,6 +237,7 @@ struct PatternBar: View {
                                   : "Motif \(String(UnicodeScalar(65 + i)!)) — touches 1 à 8 de la rangée des chiffres")
                 }
                 Spacer()
+                LibraryPicker(store: store)
             }
             ChainBar(store: store, live: live)
             HStack(spacing: 8) {

@@ -295,6 +295,45 @@ final class Store: ObservableObject {
         if settings.chain.isEmpty { settings.chainOn = false }
     }
 
+    // MARK: - Bibliothèque
+
+    /// Dernier chargement, pour pouvoir l'annuler.
+    @Published var libUndo: (pattern: Pattern, settings: Settings, slot: Int)?
+    @Published var libLoaded: String?
+
+    func load(_ p: LibraryPreset) {
+        if libUndo == nil || libUndo?.slot != settings.current {
+            libUndo = (current, settings, settings.current)
+        }
+        current = Library.pattern(p)
+        libLoaded = p.id
+        guard settings.libStyle, p.style != "Classiques" else { return }
+        var s = settings
+        s.rate = p.rate
+        s.direction = p.direction
+        s.octaves = p.octaves
+        s.swing = p.swing
+        s.program = p.program
+        if s.clock == .internal { s.bpm = p.bpm }
+        settings = s
+    }
+
+    func undoLoad() {
+        guard let u = libUndo else { return }
+        let keep = settings
+        var s = u.settings
+        // On ne revient que sur ce que le chargement a pu changer.
+        s.current = keep.current; s.chain = keep.chain; s.chainOn = keep.chainOn
+        s.scale = keep.scale; s.tonic = keep.tonic; s.sigNum = keep.sigNum; s.sigDen = keep.sigDen
+        s.libStyle = keep.libStyle; s.outChannel = keep.outChannel; s.midiOut = keep.midiOut
+        s.midiIn = keep.midiIn; s.inChannel = keep.inChannel; s.clock = keep.clock; s.sendClock = keep.sendClock
+        s.synthOn = keep.synthOn; s.volume = keep.volume; s.reverb = keep.reverb
+        settings = s
+        patterns[u.slot] = u.pattern
+        libUndo = nil
+        libLoaded = nil
+    }
+
     func resetPattern() {
         current = Presets.patterns[settings.current]
     }

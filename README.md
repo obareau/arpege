@@ -21,8 +21,34 @@ App native SwiftUI pour macOS 13 (Ventura) et plus récent, sur Apple Silicon co
   - **Touche** : le motif ne joue que tant qu'une touche est enfoncée.
   - Avec l'option **relance**, chaque nouvelle touche fait repartir le motif au pas 1.
 - **Réglages de lecture** : tempo (avec TAP), division (1/4, 1/8, 1/8T, 1/16, 1/16T, 1/32), swing, sens (avant, arrière, aller-retour, hasard), répétition sur 1 à 4 octaves.
-- **8 motifs** (A à H), pré-remplis : montée, mineur, octaves, Berlin, trance, ritournelle, basse, vide.
+- **8 emplacements de motifs** (A à H), à remplir depuis la bibliothèque.
 - **Outils sur le motif** : décaler, transposer d'un demi-ton, motif au hasard, effacer, copier-coller, revenir au motif d'origine.
+
+### Bibliothèque : 80 motifs par styles
+
+![La bibliothèque, style École de Berlin](docs/bibliotheque.png)
+
+Le bouton **BIBLIOTHÈQUE** ouvre 80 motifs rangés en 10 styles :
+
+| Style | L'esprit |
+|---|---|
+| Classiques | Les 8 motifs de départ |
+| Disco de Munich | Basses en octaves qui galopent, à la Giorgio Moroder |
+| Robots de Düsseldorf | Mécanique, sec, minimal, à la Kraftwerk |
+| École de Berlin | Longues séquences hypnotiques, Tangerine Dream, Klaus Schulze |
+| Ambient sombre | Lent, lié, glissé, plein de vide |
+| Trance | Arpèges euphoriques, contretemps, montées |
+| Electro | Electro-funk de Detroit, EBM, syncopes et rafales |
+| Acid | Glissandos et accents façon 303 |
+| Cosmique | Synthés de l'espace, à la Jean-Michel Jarre et Vangelis |
+| Robōtariis | Usines endormies, signaux perdus, gammes japonaises |
+
+- Un clic charge le motif dans l'emplacement affiché. En lecture, on l'entend tout de suite, et on peut passer d'un motif à l'autre sans fermer la fenêtre.
+- Chaque motif a un aperçu, une description, sa longueur, sa division, son tempo et son timbre.
+- **Avec tempo, division, timbre** (Oui/Non) : le style règle aussi le tempo, la division, le sens, les octaves, le swing et le timbre. Avec Non, seules les notes sont chargées. La gamme, la mesure et le MIDI ne bougent jamais.
+- **Annuler** remet le motif et les réglages d'avant.
+
+Les motifs utilisent tout ce qu'un pas sait faire : accents, notes liées, glissandos, rafales, probabilité, et des longueurs impaires (7, 11, 13, 15 pas) qui se décalent sur la mesure.
 
 ### Chaque pas a sa vie
 
@@ -105,6 +131,7 @@ Toutes sont ramenées à l'accord tempéré, c'est-à-dire aux 12 demi-tons du c
 | Bandes VÉL / DURÉE / PROBA / RAFALE | Cliquer ou glisser pour régler chaque pas. Un pas incertain a un contour pointillé sur la grille, et un ratchet découpe sa cellule en autant de frappes |
 | Bande LIEN | Un clic fait tourner : aucun lien → lié ⌒ → glissando ⟋. Sur la grille, une courbe relie les notes liées et un pointillé en pente montre le glissando |
 | Bouton MESURE | Préréglages, ou temps et valeur libres ; « Motif = 1 mesure » |
+| BIBLIOTHÈQUE | Un clic sur un motif le charge ; « Annuler » revient en arrière |
 | Barre CHAÎNE | « + motif » ajoute un motif à la fin de la chaîne, un clic sur une case le retire, On/Off joue la chaîne ou le motif choisi |
 | `⤓ .MID` | Clic : enregistrer en fichier MIDI · glisser : déposer le clip dans Live, Logic ou le Finder |
 | Nom du motif | Double-clic pour renommer, Entrée ou Échap pour valider |
@@ -120,6 +147,7 @@ Les octaves suivent la convention française : le Do central (MIDI 60) s'appelle
 
 | Version | Nouveautés |
 |---|---|
+| 1.6 | Bibliothèque de 80 motifs en 10 styles |
 | 1.5 | Mesure réglable (3/4, 6/8, 15/16, 15/6…) |
 | 1.4 | Chaînage de motifs, notes liées, glissandos, numéros de pas, export MIDI avec glisser-déposer vers Ableton Live |
 | 1.3 | Probabilité et ratchets par pas |
@@ -143,6 +171,7 @@ L'app est signée « ad hoc », sans notarisation Apple. Au premier lancement d'
 | Fichier | Rôle |
 |---|---|
 | `Sequencer.swift` | Moteur de lecture, qui tourne en tâche de fond à haute priorité et s'appuie sur l'horloge précise de la machine (`mach_absolute_time`) : pas, swing, sens, octaves, fins de notes, liaisons, glissandos, chaîne |
+| `Library.swift`, `LibraryPicker.swift` | Les 80 motifs (une ligne de texte par motif) et la fenêtre de la bibliothèque |
 | `ClipExport.swift` | Rendu d'un motif ou de la chaîne en fichier MIDI standard (format 0, 480 tics par noire) |
 | `MIDI.swift` | CoreMIDI : entrée, port virtuel, sortie vers un appareil |
 | `Synth.swift` | Son intégré : AVAudioUnitSampler, banque General MIDI du système (`gs_instruments.dls`), réverbe |
