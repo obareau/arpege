@@ -54,8 +54,10 @@ struct SequenceGrid: View {
             let y = CGFloat(r) * rowH
             let rect = CGRect(x: x0, y: y, width: size.width - x0, height: rowH)
             let note = root + off
+            let ok = store.inScale(note, root: root)
             var fill = NoteName.isBlack(note) ? Color(hex: 0x0D0D0D) : Color(hex: 0x151515)
-            if off == 0 { fill = Theme.accent.opacity(0.10) }
+            if store.scaleOn { fill = ok ? Color(hex: 0x181818) : Color(hex: 0x070707) }
+            if off == 0 { fill = Theme.accent.opacity(ok ? 0.10 : 0.05) }
             ctx.fill(Path(rect), with: .color(fill))
             if off % 12 == 0 {
                 ctx.fill(Path(CGRect(x: x0, y: y + rowH - 1, width: size.width - x0, height: 1)),
@@ -66,7 +68,8 @@ struct SequenceGrid: View {
                 : String(format: "%+d %@", off, NoteName.short(note))
             ctx.draw(Text(label)
                         .font(Theme.mono(min(10, rowH * 0.75), off == 0 ? .bold : .regular))
-                        .foregroundColor(off == 0 ? Theme.accent : (off % 12 == 0 ? Theme.ink : Theme.muted)),
+                        .foregroundColor(!ok ? Theme.dim
+                                         : (off == 0 ? Theme.accent : (off % 12 == 0 ? Theme.ink : Theme.muted))),
                      at: CGPoint(x: x0 - 6, y: y + rowH / 2), anchor: .trailing)
         }
         // Colonnes : séparations, temps forts tous les 4 pas, tête de lecture.
@@ -83,7 +86,20 @@ struct SequenceGrid: View {
         // Les pas
         for c in 0..<p.length {
             let s = p.steps[c]
-            let r = Pattern.range.upperBound - s.note
+            // La note est dessinée là où elle sonne (ramenée dans la gamme) ;
+            // un petit repère reste sur la ligne où elle est écrite.
+            let played = store.quantized(root + s.note, root: root) - root
+            let shown = min(Pattern.range.upperBound, max(Pattern.range.lowerBound, played))
+            if s.on && shown != s.note {
+                let wr = Pattern.range.upperBound - s.note
+                let cx = x0 + CGFloat(c) * colW + colW / 2, cy = CGFloat(wr) * rowH + rowH / 2
+                ctx.stroke(Path(ellipseIn: CGRect(x: cx - 3, y: cy - 3, width: 6, height: 6)),
+                           with: .color(Theme.accent.opacity(0.6)), lineWidth: 1)
+                let sy = CGFloat(Pattern.range.upperBound - shown) * rowH + rowH / 2
+                var line = Path(); line.move(to: CGPoint(x: cx, y: cy)); line.addLine(to: CGPoint(x: cx, y: sy))
+                ctx.stroke(line, with: .color(Theme.accent.opacity(0.35)), style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
+            }
+            let r = Pattern.range.upperBound - (s.on ? shown : s.note)
             let cell = CGRect(x: x0 + CGFloat(c) * colW + 2, y: CGFloat(r) * rowH + 1.5,
                               width: max(2, (colW - 4) * (s.on ? max(0.25, s.gate) : 1)),
                               height: max(2, rowH - 3))
@@ -200,8 +216,13 @@ struct PianoView: View {
         for (i, n) in whites.enumerated() {
             let r = CGRect(x: CGFloat(i) * ww + 1, y: 0, width: ww - 2, height: size.height)
             let path = Path(roundedRect: r, cornerRadius: 3)
+            let ok = store.inScale(n, root: live.root)
             ctx.fill(path, with: .color(held.contains(n) ? Theme.accent
-                                        : (n == live.root ? Theme.accent.opacity(0.35) : Color(hex: 0xE6E6E6))))
+                                        : (n == live.root ? Theme.accent.opacity(0.35)
+                                           : (ok ? Color(hex: 0xE6E6E6) : Color(hex: 0x8A8A8A)))))
+            if store.scaleOn && ok && ((n - store.tonic(for: live.root)) % 12 + 12) % 12 == 0 {
+                ctx.fill(Path(CGRect(x: r.minX + 3, y: 3, width: r.width - 6, height: 3)), with: .color(Theme.accent))
+            }
             if n == live.sounding { ctx.stroke(path, with: .color(Theme.ink), lineWidth: 3) }
             if n >= kb0 && n < kb0 + 17 {
                 ctx.fill(Path(CGRect(x: r.minX + 2, y: size.height - 3, width: r.width - 4, height: 3)),
@@ -219,8 +240,13 @@ struct PianoView: View {
         for n in lo...hi where NoteName.isBlack(n) {
             let r = blackRect(n, whites: whites, ww: ww, h: size.height)
             let path = Path(roundedRect: r, cornerRadius: 2)
+            let ok = store.inScale(n, root: live.root)
             ctx.fill(path, with: .color(held.contains(n) ? Theme.accent
-                                        : (n == live.root ? Theme.accent.opacity(0.6) : Color(hex: 0x1A1A1A))))
+                                        : (n == live.root ? Theme.accent.opacity(0.6)
+                                           : (ok ? Color(hex: store.scaleOn ? 0x3A3A3A : 0x1A1A1A) : Color(hex: 0x050505)))))
+            if store.scaleOn && ok && ((n - store.tonic(for: live.root)) % 12 + 12) % 12 == 0 {
+                ctx.fill(Path(CGRect(x: r.minX + 2, y: 3, width: r.width - 4, height: 3)), with: .color(Theme.accent))
+            }
             if n == live.sounding { ctx.stroke(path, with: .color(Theme.ink), lineWidth: 2) }
         }
     }

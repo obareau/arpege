@@ -31,6 +31,20 @@ App native SwiftUI pour macOS 13 (Ventura) et plus récent, sur Apple Silicon co
   - l'app crée un **port virtuel « Arpège »**, visible comme entrée dans Logic, MainStage, Ableton, VCV Rack… ;
   - elle peut aussi sortir directement vers un appareil ;
   - les canaux d'entrée et de sortie se filtrent.
+- **Quantification sur une gamme** : 136 gammes en 15 familles, avec recherche :
+  - modes grecs ;
+  - mineur harmonique, mineur mélodique et majeur harmonique, avec leurs modes ;
+  - pentatoniques ;
+  - **japonaises** (Hirajōshi, Kumoi, Iwato, In, In-sen, Yo, Ryūkyū, Ritsu, Ryo…) ;
+  - chinoises et indonésiennes (Pelog, Slendro) ;
+  - indiennes (thaats et rāgas) ;
+  - Moyen-Orient (double harmonique, Hijaz, persane…) et Europe de l'Est ;
+  - éthiopiennes et autres ;
+  - blues et bebop ;
+  - symétriques et modes de Messiaen ;
+  - accords.
+
+  Toutes sont ramenées à l'accord tempéré, c'est-à-dire aux 12 demi-tons du clavier. Avec une tonique **fixe**, chaque note jouée est ramenée sur la note la plus proche de la gamme, quelle que soit la touche, donc jamais de fausse note. Avec « suit la touche », la touche jouée devient la tonique. Les notes hors gamme sont assombries sur la grille et sur le piano.
 - **Horloge MIDI** :
   - **externe** : Arpège suit l'horloge reçue sur l'entrée MIDI (Logic, boîte à rythmes, Digitakt…). Start, Stop et Continue le lancent, l'arrêtent ou le font reprendre, et le tempo reçu s'affiche. Une touche jouée part au prochain pas, calée sur l'horloge ;
   - **interne** : Arpège peut envoyer son horloge (24 impulsions par noire) avec Start et Stop, pour que d'autres machines le suivent.

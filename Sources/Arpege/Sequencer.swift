@@ -14,7 +14,8 @@ final class Sequencer {
 
     private let lock = NSLock()
     private var pattern: Pattern
-    private var s: Settings
+    private var s: Settings { didSet { scaleMask = Scales.scale(s.scale).mask } }
+    private var scaleMask: [Bool]
 
     private var held: [Int] = []
     private(set) var root: Int
@@ -57,6 +58,7 @@ final class Sequencer {
     init(pattern: Pattern, settings: Settings, midi: MIDIIO, synth: Synth) {
         self.pattern = pattern
         self.s = settings
+        self.scaleMask = Scales.scale(settings.scale).mask
         self.root = settings.refNote
         self.midi = midi
         self.synth = synth
@@ -145,7 +147,7 @@ final class Sequencer {
     /// Fait entendre une note isolée (édition de la grille à l'arrêt).
     func preview(offset: Int, velocity: Int) {
         lock.lock()
-        let n = clampNote(root + offset)
+        let n = noteFor(offset)
         let ch = s.outChannel
         if playing { lock.unlock(); return }
         lock.unlock()
@@ -299,7 +301,7 @@ final class Sequencer {
         let step = pattern.steps[idx]
         var sounded: Int?
         if step.on {
-            let n = clampNote(root + step.note + oct * 12)
+            let n = noteFor(step.note + oct * 12)
             // Même hauteur encore tenue : on la coupe avant de la rejouer.
             if let i = offs.firstIndex(where: { $0.note == n }) {
                 noteOff(n, offs[i].ch)
@@ -348,6 +350,14 @@ final class Sequencer {
     // MARK: - Notes
 
     private func clampNote(_ n: Int) -> Int { min(127, max(0, n)) }
+
+    /// Note jouée pour un décalage donné : transposée, puis ramenée dans la gamme.
+    private func noteFor(_ offset: Int) -> Int {
+        let raw = root + offset
+        guard s.scale != Scales.chromaticID else { return clampNote(raw) }
+        let tonic = s.tonic < 0 ? root : s.tonic
+        return clampNote(Scales.quantize(raw, mask: scaleMask, tonic: tonic))
+    }
 
     private func noteOn(_ n: Int, _ v: Int, _ ch: Int) {
         if s.synthOn { synth.noteOn(n, v) }

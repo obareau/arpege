@@ -163,6 +163,17 @@ struct RootDisplay: View {
                     .font(Theme.mono(20, .bold))
                     .foregroundStyle(Theme.ink)
             }
+            if store.scaleOn {
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(Theme.spaced("gamme")).font(Theme.mono(8, .bold)).foregroundStyle(Theme.muted)
+                    Text((store.settings.tonic < 0 ? NoteName.short(live.root) : NoteName.names[store.settings.tonic])
+                         + " " + (Scales.scale(store.settings.scale).name.components(separatedBy: " · ").first ?? ""))
+                        .font(Theme.mono(13, .bold))
+                        .foregroundStyle(Theme.accent)
+                        .lineLimit(1)
+                        .frame(maxWidth: 220, alignment: .trailing)
+                }
+            }
             if store.settings.octaves > 1 {
                 VStack(alignment: .trailing, spacing: 2) {
                     Text(Theme.spaced("oct")).font(Theme.mono(8, .bold)).foregroundStyle(Theme.muted)
@@ -271,6 +282,26 @@ struct SidePanel: View {
                             selected: NoteName.name(store.settings.refNote))
                 }
                 .help("La touche qui joue le motif tel qu'il est écrit (aucune transposition)")
+
+                SectionHeader(title: "gamme")
+                HStack { Label2(text: "gamme"); ScalePicker(store: store) }
+                HStack {
+                    Label2(text: "tonique")
+                    ArpMenu(title: store.settings.tonic < 0 ? "Suit la touche" : NoteName.names[store.settings.tonic],
+                            items: [("Suit la touche", { store.settings.tonic = -1 })]
+                                + (0..<12).map { i in (NoteName.names[i], { store.settings.tonic = i }) })
+                }
+                .help("Tonique fixe : tout reste dans la gamme, quelle que soit la touche. « Suit la touche » : la touche jouée devient la tonique.")
+                .opacity(store.scaleOn ? 1 : 0.4)
+                .disabled(!store.scaleOn)
+                if store.scaleOn {
+                    HStack(spacing: 8) {
+                        Dots(mask: Scales.scale(store.settings.scale).mask)
+                        Text("\(Scales.scale(store.settings.scale).steps.count) notes · les autres sont ramenées sur la plus proche")
+                            .font(Theme.mono(9)).foregroundStyle(Theme.muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
 
                 SectionHeader(title: "horloge midi")
                 ClockSection(store: store, live: store.live)

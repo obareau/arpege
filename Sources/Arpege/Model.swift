@@ -89,6 +89,8 @@ struct Settings: Codable, Equatable {
     var current: Int = 0
     var clock: ClockSource = .internal
     var sendClock: Bool = false      // envoyer l'horloge MIDI (mode interne)
+    var scale: String = Scales.chromaticID
+    var tonic: Int = 0               // 0…11 (Do…Si), -1 = la touche jouée est la tonique
 
     init() {}
 
@@ -106,6 +108,7 @@ struct Settings: Codable, Equatable {
         synthOn = v(.synthOn, d.synthOn); program = v(.program, d.program)
         volume = v(.volume, d.volume); reverb = v(.reverb, d.reverb); current = v(.current, d.current)
         clock = v(.clock, d.clock); sendClock = v(.sendClock, d.sendClock)
+        scale = v(.scale, d.scale); tonic = v(.tonic, d.tonic)
     }
 }
 

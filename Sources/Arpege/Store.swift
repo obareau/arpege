@@ -67,6 +67,24 @@ final class Store: ObservableObject {
         installKeyboard()
     }
 
+    // MARK: - Gamme (pour l'affichage ; le séquenceur a sa propre copie)
+
+    var scaleOn: Bool { settings.scale != Scales.chromaticID }
+
+    func tonic(for root: Int) -> Int { settings.tonic < 0 ? root : settings.tonic }
+
+    func inScale(_ n: Int, root: Int) -> Bool {
+        guard scaleOn else { return true }
+        let mask = Scales.scale(settings.scale).mask
+        return mask[((n - tonic(for: root)) % 12 + 12) % 12]
+    }
+
+    /// La note qui sonnera vraiment pour cette note écrite.
+    func quantized(_ n: Int, root: Int) -> Int {
+        guard scaleOn else { return n }
+        return Scales.quantize(n, mask: Scales.scale(settings.scale).mask, tonic: tonic(for: root))
+    }
+
     var current: Pattern {
         get { patterns[settings.current] }
         set { patterns[settings.current] = newValue }
