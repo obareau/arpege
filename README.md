@@ -67,11 +67,11 @@ Dans le panneau JEU, **mode : Accord**. Arpège égrène alors l'accord tenu au 
 
 Au clavier MIDI ou au clavier de l'ordinateur, on tient l'accord. **À la souris**, en maintien, chaque clic sur le piano ajoute la note à l'accord ou l'en retire. L'accord s'affiche en haut et s'allume sur le piano. L'export MIDI suit le mode accord, sur un tour complet de l'accord.
 
-### Bibliothèque : 80 motifs par styles
+### Bibliothèque : 144 motifs par styles
 
 ![La bibliothèque, style École de Berlin](docs/bibliotheque.png)
 
-Le bouton **BIBLIOTHÈQUE** ouvre 80 motifs rangés en 10 styles :
+Le bouton **BIBLIOTHÈQUE** ouvre 144 motifs rangés en 18 styles :
 
 | Style | L'esprit |
 |---|---|
@@ -84,6 +84,14 @@ Le bouton **BIBLIOTHÈQUE** ouvre 80 motifs rangés en 10 styles :
 | Electro | Electro-funk de Detroit, EBM, syncopes et rafales |
 | Acid | Glissandos et accents façon 303 |
 | Cosmique | Synthés de l'espace, à la Jean-Michel Jarre et Vangelis |
+| Italo disco | Basses en octaves, mélodies chantantes, Milan et la Riviera |
+| Synthwave | Les années 80 revues de nuit : néon, cassette, autoroute violette |
+| Motorik | Le battement krautrock qui avance sans jamais s'arrêter |
+| Minimalisme | Boucles courtes et longueurs impaires, à la Reich, Glass et Riley |
+| Techno hypnotique | Une idée, répétée jusqu'à la transe, sous les stroboscopes |
+| Modulaire | Côte ouest et Eurorack : hasard, triggers, glissés de tension |
+| Chiptune | Consoles 8 bits : arpèges éclair et carrés qui piquent |
+| Dub techno | Accords courts, échos, et beaucoup d'air entre les notes |
 | Robōtariis | Usines endormies, signaux perdus, gammes japonaises |
 
 - Un clic charge le motif dans l'emplacement affiché. En lecture, on l'entend tout de suite, et on peut passer d'un motif à l'autre sans fermer la fenêtre.
@@ -193,6 +201,7 @@ Les octaves suivent la convention française : le Do central (MIDI 60) s'appelle
 
 | Version | Nouveautés |
 |---|---|
+| 1.9 | 64 nouveaux motifs en 8 styles : 144 en tout |
 | 1.8 | Motifs perso dans la bibliothèque : enregistrer, ranger, partager |
 | 1.7 | Mode accord : 24 ordres de jeu, grille en rythme, décalé ou degrés |
 | 1.6 | Bibliothèque de 80 motifs en 10 styles |
@@ -227,7 +236,7 @@ L'app est signée « ad hoc », sans notarisation Apple. Au premier lancement d'
 | `Sequencer.swift` | Moteur de lecture, qui tourne en tâche de fond à haute priorité et s'appuie sur l'horloge précise de la machine (`mach_absolute_time`) : pas, swing, sens, octaves, fins de notes, liaisons, glissandos, chaîne |
 | `Chord.swift` | Mode accord : les 24 ordres et le moteur qui égrène l'accord |
 | `UserPresets.swift` | Motifs perso : format du fichier, import et fusion |
-| `Library.swift`, `LibraryPicker.swift` | Les 80 motifs (une ligne de texte par motif) et la fenêtre de la bibliothèque |
+| `Library.swift`, `LibraryPicker.swift` | Les 144 motifs (une ligne de texte par motif) et la fenêtre de la bibliothèque |
 | `ClipExport.swift` | Rendu d'un motif ou de la chaîne en fichier MIDI standard (format 0, 480 tics par noire) |
 | `MIDI.swift` | CoreMIDI : entrée, port virtuel, sortie vers un appareil |
 | `Synth.swift` | Son intégré : AVAudioUnitSampler, banque General MIDI du système (`gs_instruments.dls`), réverbe |

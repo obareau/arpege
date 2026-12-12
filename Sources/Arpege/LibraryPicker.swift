@@ -51,7 +51,7 @@ struct LibraryPicker: View {
                 }
             }
         }
-        .frame(width: 800, height: 540)
+        .frame(width: 800, height: 600)
         .background(Theme.bg)
     }
 
@@ -134,10 +134,13 @@ struct LibraryPicker: View {
 
             Rectangle().fill(Theme.line).frame(height: 1).padding(.vertical, 6)
             Text("BIBLIOTHÈQUE").font(Theme.mono(8, .bold)).foregroundStyle(Theme.muted).padding(.horizontal, 10)
-            ForEach(Library.styles, id: \.name) { st in
-                styleButton(st.name, count: Library.everything.filter { $0.style == st.name }.count, user: false)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(Library.styles, id: \.name) { st in
+                        styleButton(st.name, count: Library.everything.filter { $0.style == st.name }.count, user: false)
+                    }
+                }
             }
-            Spacer(minLength: 0)
         }
         .padding(8)
         .frame(width: 230)
