@@ -22,8 +22,13 @@ struct LibraryPreset: Identifiable {
     var direction: Direction = .forward
     var swing: Double = 0
     var gate: Double = 0.5
+    /// Motif perso : le motif tel qu'enregistré, son identifiant, et s'il emporte ses réglages.
+    var custom: Pattern? = nil
+    var userID: UUID? = nil
+    var hasSettings = true
 
-    var id: String { style + "/" + name }
+    var id: String { userID.map { "perso/" + $0.uuidString } ?? (style + "/" + name) }
+    var isUser: Bool { userID != nil }
 
     var pattern: Pattern { LibraryPreset.parse(seq, name: name, gate: gate) }
 
@@ -255,6 +260,7 @@ enum Library {
     static var everything: [LibraryPreset] { classics + all }
 
     static func pattern(_ p: LibraryPreset) -> Pattern {
+        if let c = p.custom { return c }
         if p.style == "Classiques", let i = Presets.patterns.firstIndex(where: { $0.name == p.name }) {
             return Presets.patterns[i]
         }

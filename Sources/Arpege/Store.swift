@@ -25,6 +25,9 @@ final class Store: ObservableObject {
     @Published var destinations: [String] = []
     @Published var kbOctave = 3            // clavier de l'ordi : Do 3 sur la touche Q
     @Published var clipboard: Pattern?
+    @Published var userPresets: [UserPreset] = UserLibrary.load() {
+        didSet { UserLibrary.save(userPresets) }
+    }
 
     let live = Live()
     let midi = MIDIIO()
@@ -309,7 +312,7 @@ final class Store: ObservableObject {
         }
         current = Library.pattern(p)
         libLoaded = p.id
-        guard settings.libStyle, p.style != "Classiques" else { return }
+        guard settings.libStyle, p.style != "Classiques", p.hasSettings else { return }
         var s = settings
         s.rate = p.rate
         s.direction = p.direction
@@ -318,6 +321,91 @@ final class Store: ObservableObject {
         s.program = p.program
         if s.clock == .internal { s.bpm = p.bpm }
         settings = s
+    }
+
+    // MARK: - Motifs perso
+
+    /// Styles perso, dans l'ordre alphabétique.
+    var userStyles: [String] {
+        Array(Set(userPresets.map(\.style))).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    }
+
+    @discardableResult
+    func saveUserPreset(name: String, style: String, about: String, withSettings: Bool) -> UserPreset {
+        let p = UserPreset(name: clean(name, current.name), style: clean(style, UserPreset.defaultStyle),
+                           about: about.trimmingCharacters(in: .whitespacesAndNewlines),
+                           pattern: current, settings: settings, withSettings: withSettings)
+        userPresets.append(p)
+        libLoaded = p.asLibrary.id
+        return p
+    }
+
+    func editUserPreset(_ id: UUID, name: String, style: String, about: String, withSettings: Bool) {
+        guard let i = userPresets.firstIndex(where: { $0.id == id }) else { return }
+        userPresets[i].name = clean(name, userPresets[i].name)
+        userPresets[i].pattern.name = userPresets[i].name
+        userPresets[i].style = clean(style, userPresets[i].style)
+        userPresets[i].about = about.trimmingCharacters(in: .whitespacesAndNewlines)
+        userPresets[i].withSettings = withSettings
+    }
+
+    /// Remplace les notes (et les réglages) d'un motif perso par le motif affiché.
+    func overwriteUserPreset(_ id: UUID) {
+        guard let i = userPresets.firstIndex(where: { $0.id == id }) else { return }
+        let old = userPresets[i]
+        var p = UserPreset(name: old.name, style: old.style, about: old.about,
+                           pattern: current, settings: settings, withSettings: old.withSettings)
+        p.id = old.id
+        p.created = old.created
+        userPresets[i] = p
+    }
+
+    func deleteUserPreset(_ id: UUID) {
+        userPresets.removeAll { $0.id == id }
+    }
+
+    func renameUserStyle(_ old: String, to new: String) {
+        let n = clean(new, old)
+        for i in userPresets.indices where userPresets[i].style == old { userPresets[i].style = n }
+    }
+
+    private func clean(_ s: String, _ fallback: String) -> String {
+        let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
+        return t.isEmpty ? fallback : String(t.prefix(60))
+    }
+
+    /// Exporte un style perso (ou tous) dans un fichier à partager.
+    func exportUserPresets(style: String?) {
+        let list = style.map { s in userPresets.filter { $0.style == s } } ?? userPresets
+        guard !list.isEmpty, let data = UserLibrary.encode(list) else { return }
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.json]
+        panel.nameFieldStringValue = "Arpège – " + (style ?? "motifs perso") + ".json"
+        panel.title = "Exporter des motifs perso"
+        panel.message = "\(list.count) motif\(list.count > 1 ? "s" : "") · le fichier s'ouvre dans Arpège avec « Importer »"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        try? data.write(to: url, options: .atomic)
+    }
+
+    /// Importe des motifs depuis un fichier exporté (le sien ou celui de quelqu'un d'autre).
+    /// Renvoie un message pour l'interface.
+    func importUserPresets() -> String? {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.json]
+        panel.allowsMultipleSelection = true
+        panel.title = "Importer des motifs perso"
+        guard panel.runModal() == .OK else { return nil }
+        var incoming: [UserPreset] = []
+        var bad = 0
+        for url in panel.urls {
+            if let data = try? Data(contentsOf: url), let list = UserLibrary.decode(data) { incoming += list }
+            else { bad += 1 }
+        }
+        let r = UserLibrary.merge(incoming, into: userPresets)
+        userPresets = r.all
+        var msg = r.added == 0 ? "Aucun nouveau motif" : "\(r.added) motif\(r.added > 1 ? "s" : "") importé\(r.added > 1 ? "s" : "")"
+        if bad > 0 { msg += " · \(bad) fichier\(bad > 1 ? "s" : "") illisible\(bad > 1 ? "s" : "")" }
+        return msg
     }
 
     func undoLoad() {

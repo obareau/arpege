@@ -24,6 +24,20 @@ App native SwiftUI pour macOS 13 (Ventura) et plus récent, sur Apple Silicon co
 - **8 emplacements de motifs** (A à H), à remplir depuis la bibliothèque.
 - **Outils sur le motif** : décaler, transposer d'un demi-ton, motif au hasard, effacer, copier-coller, revenir au motif d'origine.
 
+### Motifs perso dans la bibliothèque
+
+Dans la bibliothèque, **＋ Enregistrer le motif** range le motif affiché parmi tes motifs :
+
+- un **nom**, un **style** à toi (« Live du samedi », « Intros »…) et une **description** ;
+- **avec ses réglages** (tempo, division, sens, octaves, swing, timbre) ou **notes seules** ;
+- tes styles apparaissent en haut de la bibliothèque, sous **MES MOTIFS**, avec un aperçu de chaque motif ;
+- **Modifier** change le nom, le style ou la description ; **← Motif** remplace un motif perso par le motif affiché ; **Supprimer** demande confirmation ;
+- **Renommer le style** renomme tout un style d'un coup.
+
+**Partager** : « Exporter ce style » ou « Tout exporter » écrit un fichier `.json`. « Importer » ajoute les motifs d'un ou plusieurs fichiers, les tiens ou ceux de quelqu'un d'autre. Un motif déjà présent n'est pas importé deux fois.
+
+Les motifs perso sont rangés à part, dans `~/Library/Application Support/Arpege/motifs-perso.json` : mettre l'app à jour ne les touche pas.
+
 ### Mode accord
 
 ![Mode accord : Do Mi Sol égrené, grille en degrés](docs/accord.png)
@@ -160,6 +174,7 @@ Toutes sont ramenées à l'accord tempéré, c'est-à-dire aux 12 demi-tons du c
 | Bandes VÉL / DURÉE / PROBA / RAFALE | Cliquer ou glisser pour régler chaque pas. Un pas incertain a un contour pointillé sur la grille, et un ratchet découpe sa cellule en autant de frappes |
 | Panneau JEU, mode Accord | Ordre, grille (Rythme, Décalé, Degrés), côté des octaves, répétition |
 | Piano, mode accord + maintien | Un clic ajoute ou retire une note de l'accord ; « Vider l'accord » repart de zéro |
+| Bibliothèque, MES MOTIFS | Enregistrer le motif affiché, modifier, remplacer, supprimer, importer, exporter |
 | Bande LIEN | Un clic fait tourner : aucun lien → lié ⌒ → glissando ⟋. Sur la grille, une courbe relie les notes liées et un pointillé en pente montre le glissando |
 | Bouton MESURE | Préréglages, ou temps et valeur libres ; « Motif = 1 mesure » |
 | BIBLIOTHÈQUE | Un clic sur un motif le charge ; « Annuler » revient en arrière |
@@ -178,6 +193,7 @@ Les octaves suivent la convention française : le Do central (MIDI 60) s'appelle
 
 | Version | Nouveautés |
 |---|---|
+| 1.8 | Motifs perso dans la bibliothèque : enregistrer, ranger, partager |
 | 1.7 | Mode accord : 24 ordres de jeu, grille en rythme, décalé ou degrés |
 | 1.6 | Bibliothèque de 80 motifs en 10 styles |
 | 1.5 | Mesure réglable (3/4, 6/8, 15/16, 15/6…) |
@@ -191,7 +207,6 @@ Les octaves suivent la convention française : le Do central (MIDI 60) s'appelle
 
 ### Bibliothèque
 
-- **Motifs perso** : enregistrer ses propres motifs dans la bibliothèque, avec un nom, un style et une description. Les ranger, les renommer, les supprimer, les exporter et les partager.
 - **Encore plus de motifs**, dans de nouveaux styles.
 
 ## Construire
@@ -211,6 +226,7 @@ L'app est signée « ad hoc », sans notarisation Apple. Au premier lancement d'
 |---|---|
 | `Sequencer.swift` | Moteur de lecture, qui tourne en tâche de fond à haute priorité et s'appuie sur l'horloge précise de la machine (`mach_absolute_time`) : pas, swing, sens, octaves, fins de notes, liaisons, glissandos, chaîne |
 | `Chord.swift` | Mode accord : les 24 ordres et le moteur qui égrène l'accord |
+| `UserPresets.swift` | Motifs perso : format du fichier, import et fusion |
 | `Library.swift`, `LibraryPicker.swift` | Les 80 motifs (une ligne de texte par motif) et la fenêtre de la bibliothèque |
 | `ClipExport.swift` | Rendu d'un motif ou de la chaîne en fichier MIDI standard (format 0, 480 tics par noire) |
 | `MIDI.swift` | CoreMIDI : entrée, port virtuel, sortie vers un appareil |
