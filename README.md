@@ -80,6 +80,16 @@ Les motifs perso sont rangés à part, dans `~/Library/Application Support/Arpeg
 - **8 emplacements de motifs** (A à H), à remplir depuis la [bibliothèque de 144 motifs](#144-motifs-prêts-à-jouer).
 - **Outils sur le motif** : décaler, transposer d'un demi-ton, motif au hasard, effacer, copier-coller, revenir au motif d'origine.
 
+### Muter et Euclide
+
+- **MUTER** fait varier le motif par petites touches : à chaque clic, 1 à 3 pas changent. Une note glisse vers une voisine du motif (octave, quarte, quinte), un accent se déplace, un silence se met à jouer ou un pas se tait, une rafale ou un pas incertain apparaît. Chaque clic part de la variante en cours, on peut donc faire dériver un motif de clic en clic. Ce qui a changé s'affiche à côté du bouton.
+- **↶** revient à la variante d'avant, autant de fois qu'il y a eu de mutations. Le compteur dit combien sont en réserve. Si tu retouches le motif à la main, la variante est gardée telle quelle.
+- **Euclide** répartit des coups aussi régulièrement que possible sur des pas : E(3,8) donne le tresillo, E(5,16) un motif de bossa, E(7,16) une figure techno. Tu règles les **coups**, les **pas** et la **rotation**. Le rythme s'affiche en cercle et s'entend en direct pendant la lecture.
+  - **Mélodie** pose les notes du motif, dans l'ordre, sur les coups.
+  - **Tonique** met tous les coups sur la touche jouée.
+  - **Montée** fait grimper les coups sur l'accord : 0, 3, 7, 12.
+  - **Annuler** rend le motif d'avant ; **Garder**, ou un clic ailleurs, garde le rythme.
+
 ### Mode accord
 
 ![Mode accord : Do Mi Sol égrené, grille en degrés](docs/accord.png)
@@ -209,6 +219,7 @@ Les octaves suivent la convention française : le Do central (MIDI 60) s'appelle
 
 | Version | Nouveautés |
 |---|---|
+| 1.10 | Muter : variantes du motif en un clic, avec retour arrière · Générateur euclidien |
 | 1.9 | 64 nouveaux motifs en 8 styles : 144 en tout |
 | 1.8 | Motifs perso dans la bibliothèque : enregistrer, ranger, partager |
 | 1.7 | Mode accord : 24 ordres de jeu, grille en rythme, décalé ou degrés |
@@ -243,6 +254,7 @@ L'app est signée « ad hoc », sans notarisation Apple. Au premier lancement d'
 |---|---|
 | `Sequencer.swift` | Moteur de lecture, qui tourne en tâche de fond à haute priorité et s'appuie sur l'horloge précise de la machine (`mach_absolute_time`) : pas, swing, sens, octaves, fins de notes, liaisons, glissandos, chaîne |
 | `Chord.swift` | Mode accord : les 24 ordres et le moteur qui égrène l'accord |
+| `Mutate.swift`, `MutateViews.swift` | Muter et Euclide : la logique, testable seule, puis les boutons et le panneau |
 | `UserPresets.swift` | Motifs perso : format du fichier, import et fusion |
 | `Library.swift`, `LibraryPicker.swift` | Les 144 motifs (une ligne de texte par motif) et la fenêtre de la bibliothèque |
 | `ClipExport.swift` | Rendu d'un motif ou de la chaîne en fichier MIDI standard (format 0, 480 tics par noire) |

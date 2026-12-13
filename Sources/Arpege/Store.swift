@@ -235,6 +235,36 @@ final class Store: ObservableObject {
         current = p
     }
 
+    // MARK: - Muter
+
+    /// Les mutations successives, pour revenir en arrière pas à pas.
+    @Published var mutHistory: [(slot: Int, before: Pattern, after: Pattern)] = []
+    @Published var lastMutation: String?
+
+    /// On ne peut défaire que si le motif n'a pas été retouché depuis la mutation.
+    var canUndoMutation: Bool {
+        guard let t = mutHistory.last else { return false }
+        return t.slot == settings.current && t.after == current
+    }
+
+    func mutate() {
+        if !canUndoMutation { mutHistory.removeAll { $0.slot == settings.current } }
+        let before = current
+        let (m, changes) = PatternTools.mutate(before)
+        mutHistory.append((settings.current, before, m))
+        if mutHistory.count > 64 { mutHistory.removeFirst() }
+        current = m
+        var seen = [String]()
+        for c in changes where !seen.contains(c.rawValue) { seen.append(c.rawValue) }
+        lastMutation = seen.joined(separator: " · ")
+    }
+
+    func undoMutation() {
+        guard canUndoMutation, let t = mutHistory.popLast() else { return }
+        current = t.before
+        lastMutation = canUndoMutation ? "retour" : nil
+    }
+
     func shift(_ d: Int) {
         var p = current
         let n = p.length

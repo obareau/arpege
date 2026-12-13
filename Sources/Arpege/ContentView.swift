@@ -267,6 +267,8 @@ struct PatternBar: View {
                            range: 1...Double(Pattern.maxSteps), size: 14)
 
                 Spacer()
+                MutateControls(store: store).fixedSize()
+                EuclidButton(store: store).fixedSize()
                 Group {
                     Button("◀") { store.shift(-1) }.help("Décaler à gauche")
                     Button("▶") { store.shift(1) }.help("Décaler à droite")
