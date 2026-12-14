@@ -6,7 +6,7 @@
 
 ![Arpège en lecture](docs/screenshot.png)
 
-App native SwiftUI pour macOS 13 (Ventura) et plus récent, sur Apple Silicon comme sur Intel. Elle a un son intégré, sort en MIDI et se joue au clavier MIDI, à la souris ou au clavier de l'ordinateur.
+App native SwiftUI pour macOS 12.3 (Monterey) et plus récent, sur Apple Silicon comme sur Intel. Elle a un son intégré, sort en MIDI et se joue au clavier MIDI, à la souris ou au clavier de l'ordinateur.
 
 ## Télécharger
 
@@ -219,6 +219,7 @@ Les octaves suivent la convention française : le Do central (MIDI 60) s'appelle
 
 | Version | Nouveautés |
 |---|---|
+| 1.10.1 | Tourne dès macOS 12.3 (Monterey) au lieu de macOS 13 |
 | 1.10 | Muter : variantes du motif en un clic, avec retour arrière · Générateur euclidien |
 | 1.9 | 64 nouveaux motifs en 8 styles : 144 en tout |
 | 1.8 | Motifs perso dans la bibliothèque : enregistrer, ranger, partager |
@@ -245,6 +246,8 @@ Les seuls Command Line Tools suffisent, Xcode n'est pas nécessaire :
 bash build_app.sh            # → build/Arpège.app
 bash build_app.sh --install  # copie aussi dans ~/Applications
 ```
+
+Le script compile Apple Silicon et Intel séparément, puis assemble les deux en une app universelle qui vise macOS 12.3 ; le commentaire en tête de `build_app.sh` explique pourquoi.
 
 L'app est signée « ad hoc », sans notarisation Apple. Au premier lancement d'une copie téléchargée, faire clic droit → **Ouvrir**.
 

@@ -7,12 +7,22 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BUILD="$HERE/build"
 APP="$BUILD/Arpège.app"
-VERSION="1.10.0"
+VERSION="1.10.1"
 
 echo "▸ compilation release (arm64 + x86_64)"
-ARCHS=(--arch arm64 --arch x86_64)
-swift build -c release --package-path "$HERE" "${ARCHS[@]}" --product Arpege
-BIN="$(swift build -c release --package-path "$HERE" "${ARCHS[@]}" --show-bin-path)/Arpege"
+# Deux compilations puis lipo : pour viser macOS 12, Swift lie une bibliothèque
+# de compatibilité (libswiftCompatibility56) que les Command Line Tools récents
+# ne livrent plus qu'en arm64. La part Intel s'en passe : Arpège n'utilise ni
+# async/await ni la concurrence Swift, que cette bibliothèque rétro-porte surtout.
+ARMFLAGS=(--arch arm64 --scratch-path "$HERE/.build/arm64")
+swift build -c release --package-path "$HERE" "${ARMFLAGS[@]}" --product Arpege
+ARM="$(swift build -c release --package-path "$HERE" "${ARMFLAGS[@]}" --show-bin-path)/Arpege"
+X86FLAGS=(--arch x86_64 --scratch-path "$HERE/.build/x86_64" -Xswiftc -runtime-compatibility-version -Xswiftc none)
+swift build -c release --package-path "$HERE" "${X86FLAGS[@]}" --product Arpege
+X86="$(swift build -c release --package-path "$HERE" "${X86FLAGS[@]}" --show-bin-path)/Arpege"
+BIN="$BUILD/Arpege-universel"
+mkdir -p "$BUILD"
+lipo -create "$ARM" "$X86" -output "$BIN"
 
 echo "▸ bundle"
 rm -rf "$APP"
@@ -44,7 +54,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>CFBundleShortVersionString</key><string>${VERSION}</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleIconFile</key><string>AppIcon</string>
-    <key>LSMinimumSystemVersion</key><string>13.0</string>
+    <key>LSMinimumSystemVersion</key><string>12.3</string>
     <key>LSApplicationCategoryType</key><string>public.app-category.music</string>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSHumanReadableCopyright</key><string>Robōtariis</string>

@@ -4,7 +4,7 @@ import PackageDescription
 
 let package = Package(
     name: "Arpege",
-    platforms: [.macOS(.v13)],
+    platforms: [.macOS("12.3")],
     targets: [
         .executableTarget(name: "Arpege", path: "Sources/Arpege"),
     ]
