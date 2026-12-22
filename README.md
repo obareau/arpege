@@ -2,7 +2,7 @@
 
 **Séquenceur arpégiateur pour macOS** : tu dessines un motif, tu joues une touche, tout le motif suit.
 
-**152 motifs prêts à jouer en 19 styles**, un mode accord à 24 ordres de jeu, et tes propres motifs dans la bibliothèque.
+**304 motifs prêts à jouer en 19 styles**, un mode accord à 24 ordres de jeu, et tes propres motifs dans la bibliothèque.
 
 ![Arpège en lecture](docs/screenshot.png)
 
@@ -12,37 +12,37 @@ App native SwiftUI pour macOS 12.3 (Monterey) et plus récent, sur Apple Silicon
 
 **[Dernière version](https://github.com/obareau/arpege/releases/latest)** : décompresser le zip, glisser **Arpège.app** dans Applications, puis au premier lancement faire clic droit → **Ouvrir**.
 
-## 152 motifs prêts à jouer
+## 304 motifs prêts à jouer
 
-![La bibliothèque : 152 motifs en 19 styles](docs/bibliotheque.png)
+![La bibliothèque : 304 motifs en 19 styles](docs/bibliotheque.png)
 
-Arpège n'arrive pas vide. Le bouton **BIBLIOTHÈQUE** ouvre **152 motifs écrits à la main, rangés en 19 styles**, de la disco de Munich au dub techno, en passant par l'école de Berlin, l'acid, le krautrock, le minimalisme, la chiptune et l'univers Robōtariis.
+Arpège n'arrive pas vide. Le bouton **BIBLIOTHÈQUE** ouvre **304 motifs écrits à la main, 16 dans chacun des 19 styles**, de la disco de Munich au dub techno, en passant par l'école de Berlin, l'acid, le krautrock, le minimalisme, la chiptune et l'univers Robōtariis.
 
 Un clic, et le motif joue : notes, rythme, tempo, division, timbre, tout est réglé. Tu touches une note du clavier, il suit.
 
 | Style | L'esprit | Les motifs |
 |---|---|---|
-| **Classiques** | Les 8 motifs de départ | Montée · Mineur · Octaves · Berlin · Trance · Ritournelle · Basse · Vide |
-| **Disco de Munich** | Basses en octaves qui galopent, à la Giorgio Moroder | Munich 77 · Amour électrique · Basse galopante · Boule à facettes · Nuit sur la piste · Séquenceur Moog · Hi-NRG · Disco cosmique |
-| **Robots de Düsseldorf** | Mécanique, sec, minimal, à la Kraftwerk | Autoroute · Calculette · Homme-machine · Rail d'acier · Ondes courtes · Salle des calculs · Mannequin · Néon |
-| **École de Berlin** | Longues séquences hypnotiques, Tangerine Dream, Klaus Schulze | Nuit de Berlin · Spirale · Sablier · Moog modulaire · Dérive · Horizon · Cristal noir · Câbles |
-| **Ambient sombre** | Lent, lié, glissé, plein de vide | Crypte · Brume · Abysse · Cathédrale vide · Lune noire · Signal perdu · Cendres · Rituel |
-| **Trance** | Arpèges euphoriques, contretemps, montées | Lever de soleil · Euphorie · Contretemps · Hymne · Supersaw · Goa · Pluie d'étoiles · Montée du drop |
-| **Electro** | Electro-funk de Detroit, EBM, syncopes et rafales | Planète funk · Basse de Detroit · Robot-funk · EBM · Aquatique · Vocodeur · Breakdance · Industrie |
-| **Acid** | Glissandos et accents façon 303 | Acide n°1 · Squelch · Chicago · Résonance · Spirale acide · 303 nocturne · Rave 89 · Bouillon |
-| **Cosmique** | Synthés de l'espace, à la Jean-Michel Jarre et Vangelis | Orbite · Laser · Planétarium · Aurore boréale · Station spatiale · Pulsar · Nébuleuse · Comète |
-| **Italo disco** | Basses en octaves, mélodies chantantes, Milan et la Riviera | Ligne italo · Riviera · Cœur de vinyle · Nuit à Milan · Mélodie en vitrine · Doubles croches · Après minuit · Lumières de la ville |
-| **Synthwave** | Les années 80 revues de nuit : néon, cassette, autoroute violette | Néon rouge · Coucher de soleil rétro · Course de nuit · Cassette · VHS · Détective · Grille laser · Générique 1986 |
-| **Motorik** | Le battement krautrock qui avance sans jamais s'arrêter | Route motorik · Ligne d'horizon · Ville nouvelle · Harmonie · Grappe · Forêt noire · Kosmische · Tunnel |
-| **Minimalisme** | Boucles courtes et longueurs impaires, à la Reich, Glass et Riley | Phase · Orgue en triolets · Motifs en do · Cinq contre quatre · Sept contre huit · Pulsation · Additif · Bourdon |
-| **Techno hypnotique** | Une idée, répétée jusqu'à la transe, sous les stroboscopes | Hangar · Boucle infinie · Stroboscope · Sous-sol · Fer · Béton · Heure de pointe · Aube grise |
-| **Modulaire** | Côte ouest et Eurorack : hasard, triggers, glissés de tension | Côte ouest · Huit pas · Horloge divisée · Échantillonneur-bloqueur · Cloches de métal · Cascade de triggers · LFO sur la hauteur · Patch du café |
-| **Chiptune** | Consoles 8 bits : arpèges éclair et carrés qui piquent | Niveau 1 · Boss final · Bonus · Donjon · Accord éclair · Écran titre · Plateformes · Partie terminée |
-| **Dub techno** | Accords courts, échos, et beaucoup d'air entre les notes | Bassin d'écho · Profondeur · Brume de quai · Station dub · Gouttes · Chaleur · Fréquence fantôme · Contretemps seul |
-| **Polymétrie** | Des bandes de longueurs différentes : ça tourne sans se répéter | Cinq contre seize · Trois horloges · Mélodie qui glisse · Planètes · Métier à tisser · Moteur bancal · Visites rares · Engrenages |
-| **Robōtariis** | Usines endormies, signaux perdus, gammes japonaises | Signal Robōtariis · Usine endormie · Rouille et néons · Hirajōshi mécanique · Radio pirate · Pas de géant · Circuit imprimé · Dernière transmission |
+| **Classiques** | Les motifs de départ et les arpèges de toujours | Montée · Mineur · Octaves · Berlin · Trance · Ritournelle · Basse · Vide · Descente · Suspendu · Pédale · Gamme majeure · Pentatonique · Zigzag · Basse d'Alberti · Appel et réponse |
+| **Disco de Munich** | Basses en octaves qui galopent, à la Giorgio Moroder | Munich 77 · Amour électrique · Basse galopante · Boule à facettes · Nuit sur la piste · Séquenceur Moog · Hi-NRG · Disco cosmique · Sueur et paillettes · Piste lumineuse · Cordes au plafond · Minuit pile · Talons compensés · Néons de l'Isar · Marathon de danse · Retour de flamme |
+| **Robots de Düsseldorf** | Mécanique, sec, minimal, à la Kraftwerk | Autoroute · Calculette · Homme-machine · Rail d'acier · Ondes courtes · Salle des calculs · Mannequin · Néon · Télégraphe · Vélodrome · Rayon X · Escalator · Commutateur · Feu tricolore · Distributeur · Quai numéro trois |
+| **École de Berlin** | Longues séquences hypnotiques, Tangerine Dream, Klaus Schulze | Nuit de Berlin · Spirale · Sablier · Moog modulaire · Dérive · Horizon · Cristal noir · Câbles · Aéroport désaffecté · Phaseur · Chœurs sur bande · Transistor · Nuit blanche · Longue vague · Tour de contrôle · Séquence qui mue |
+| **Ambient sombre** | Lent, lié, glissé, plein de vide | Crypte · Brume · Abysse · Cathédrale vide · Lune noire · Signal perdu · Cendres · Rituel · Nappe phréatique · Souffle · Ossuaire · Marée basse · Veilleuse · Couloir · Éclipse · Neige de cendre |
+| **Trance** | Arpèges euphoriques, contretemps, montées | Lever de soleil · Euphorie · Contretemps · Hymne · Supersaw · Goa · Pluie d'étoiles · Montée du drop · Grand large · Décollage · Cathédrale de lasers · Bras levés · Basse roulante · Trance corrosive · Dernier morceau · Aube sur Ibiza |
+| **Electro** | Electro-funk de Detroit, EBM, syncopes et rafales | Planète funk · Basse de Detroit · Robot-funk · EBM · Aquatique · Vocodeur · Breakdance · Industrie · Boîte à rythmes · Cyborg · Métro fantôme · Court-circuit · Smurf · Miami · Pas glissé · Ordre et cadence |
+| **Acid** | Glissandos et accents façon 303 | Acide n°1 · Squelch · Chicago · Résonance · Spirale acide · 303 nocturne · Rave 89 · Bouillon · Acide n°2 · Sourire jaune · Filtre qui s'ouvre · Tuyau percé · Citron vert · Machine argentée · Triolet corrosif · Lendemain de rave |
+| **Cosmique** | Synthés de l'espace, à la Jean-Michel Jarre et Vangelis | Orbite · Laser · Planétarium · Aurore boréale · Station spatiale · Pulsar · Nébuleuse · Comète · Vent solaire · Anneaux de Saturne · Voile de photons · Sonde lointaine · Module lunaire · Trou noir · Constellation · Grand orgue stellaire |
+| **Italo disco** | Basses en octaves, mélodies chantantes, Milan et la Riviera | Ligne italo · Riviera · Cœur de vinyle · Nuit à Milan · Mélodie en vitrine · Doubles croches · Après minuit · Lumières de la ville · Vespa · Adriatique · Glace à l'italienne · Discothèque Paradiso · Parasol · Téléphone rose · Dernier slow · Basse de Turin |
+| **Synthwave** | Les années 80 revues de nuit : néon, cassette, autoroute violette | Néon rouge · Coucher de soleil rétro · Course de nuit · Cassette · VHS · Détective · Grille laser · Générique 1986 · Autoroute violette · Arcade fermée · Moteur V8 · Plage en hiver · Cabine téléphonique · Chrome · Poursuite · Générique de fin |
+| **Motorik** | Le battement krautrock qui avance sans jamais s'arrêter | Route motorik · Ligne d'horizon · Ville nouvelle · Harmonie · Grappe · Forêt noire · Kosmische · Tunnel · Kilomètre zéro · Bitume · Essuie-glaces · Ruhr · Ligne blanche · Autorail · Pont suspendu · Plein phare |
+| **Minimalisme** | Boucles courtes et longueurs impaires, à la Reich, Glass et Riley | Phase · Orgue en triolets · Motifs en do · Cinq contre quatre · Sept contre huit · Pulsation · Additif · Bourdon · Deux marteaux · Gamelan imaginaire · Soustractif · Vitres · Main gauche · Neuf temps · Canon · Mailloches |
+| **Techno hypnotique** | Une idée, répétée jusqu'à la transe, sous les stroboscopes | Hangar · Boucle infinie · Stroboscope · Sous-sol · Fer · Béton · Heure de pointe · Aube grise · Courant alternatif · Ventilateur · Porte coupe-feu · Transe noire · Sept heures du matin · Presse hydraulique · Pupilles · Mur du son |
+| **Modulaire** | Côte ouest et Eurorack : hasard, triggers, glissés de tension | Côte ouest · Huit pas · Horloge divisée · Échantillonneur-bloqueur · Cloches de métal · Cascade de triggers · LFO sur la hauteur · Patch du café · Bruit filtré · Fibonacci · Porte logique · Enveloppe lente · Tension de commande · Registre à décalage · Câble mal branché · Quantificateur |
+| **Chiptune** | Consoles 8 bits : arpèges éclair et carrés qui piquent | Niveau 1 · Boss final · Bonus · Donjon · Accord éclair · Écran titre · Plateformes · Partie terminée · Grotte sous-marine · Vaisseau pixel · Potion · Château de pixels · Chrono · Niveau de glace · Pièces d'or · Sauvegarde |
+| **Dub techno** | Accords courts, échos, et beaucoup d'air entre les notes | Bassin d'écho · Profondeur · Brume de quai · Station dub · Gouttes · Chaleur · Fréquence fantôme · Contretemps seul · Accord noyé · Ferry de nuit · Buée · Écho à trois temps · Vinyle usé · Marée haute · Quartier portuaire · Lanterne |
+| **Polymétrie** | Des bandes de longueurs différentes : ça tourne sans se répéter | Cinq contre seize · Trois horloges · Mélodie qui glisse · Planètes · Métier à tisser · Moteur bancal · Visites rares · Engrenages · Semaine boiteuse · Gamelan désaccordé · Rafale vagabonde · Hasard réglé · Cloches du dimanche · Basse et son ombre · Quatre roues · Treize à table |
+| **Robōtariis** | Usines endormies, signaux perdus, gammes japonaises | Signal Robōtariis · Usine endormie · Rouille et néons · Hirajōshi mécanique · Radio pirate · Pas de géant · Circuit imprimé · Dernière transmission · Veilleur de nuit · Fonderie · Chant des turbines · Jardin d'antennes · Androïde mélancolique · Balise 47 · Marché aux pièces · Réveil des machines |
 
-**Ce qu'ils ont dans le ventre** : chaque motif se sert de ce qu'un pas sait faire. Accents et notes douces, notes liées, glissandos façon 303, rafales, notes qui ne jouent qu'une fois sur deux ou sur quatre. Certains ont des longueurs impaires (3, 5, 7, 11, 13, 15 pas) qui se décalent sur la mesure à chaque tour.
+**Ce qu'ils ont dans le ventre** : chaque motif se sert de ce qu'un pas sait faire. Accents et notes douces, notes liées, glissandos façon 303, rafales, notes qui ne jouent qu'une fois sur deux ou sur quatre. Certains ont des longueurs impaires (3, 5, 7, 9, 11, 13, 15 pas) qui se décalent sur la mesure à chaque tour.
 
 **Pour s'en servir** :
 
@@ -78,7 +78,7 @@ Les motifs perso sont rangés à part, dans `~/Library/Application Support/Arpeg
   - **Touche** : le motif ne joue que tant qu'une touche est enfoncée.
   - Avec l'option **relance**, chaque nouvelle touche fait repartir le motif au pas 1.
 - **Réglages de lecture** : tempo (avec TAP), division (1/4, 1/8, 1/8T, 1/16, 1/16T, 1/32), swing, sens (avant, arrière, aller-retour, hasard), répétition sur 1 à 4 octaves.
-- **8 emplacements de motifs** (A à H), à remplir depuis la [bibliothèque de 152 motifs](#152-motifs-prêts-à-jouer).
+- **8 emplacements de motifs** (A à H), à remplir depuis la [bibliothèque de 304 motifs](#304-motifs-prêts-à-jouer).
 - **Outils sur le motif** : décaler, transposer d'un demi-ton, motif au hasard, effacer, copier-coller, revenir au motif d'origine.
 
 ### Polymétrie, tours et Fill
@@ -232,6 +232,7 @@ Les octaves suivent la convention française : le Do central (MIDI 60) s'appelle
 
 | Version | Nouveautés |
 |---|---|
+| 1.12 | La bibliothèque double : 16 motifs par style, 304 en tout |
 | 1.11 | Polymétrie, pas conditionnels et Fill, avec 8 motifs polymétriques (152 en tout) ; la barre d'outils tient dans une petite fenêtre |
 | 1.10.1 | Tourne dès macOS 12.3 (Monterey) au lieu de macOS 13 |
 | 1.10 | Muter : variantes du motif en un clic, avec retour arrière · Générateur euclidien |
@@ -274,7 +275,7 @@ L'app est signée « ad hoc », sans notarisation Apple. Au premier lancement d'
 | `Groove.swift`, `GrooveViews.swift` | Polymétrie, tours et Fill : les règles, communes à la lecture et à l'export, puis les contrôles |
 | `Mutate.swift`, `MutateViews.swift` | Muter et Euclide : la logique, testable seule, puis les boutons et le panneau |
 | `UserPresets.swift` | Motifs perso : format du fichier, import et fusion |
-| `Library.swift`, `LibraryPicker.swift` | Les 152 motifs (une ligne de texte par motif) et la fenêtre de la bibliothèque |
+| `Library.swift`, `LibraryMore.swift`, `LibraryPicker.swift` | Les 304 motifs (une ligne de texte par motif) et la fenêtre de la bibliothèque |
 | `ClipExport.swift` | Rendu d'un motif ou de la chaîne en fichier MIDI standard (format 0, 480 tics par noire) |
 | `MIDI.swift` | CoreMIDI : entrée, port virtuel, sortie vers un appareil |
 | `Synth.swift` | Son intégré : AVAudioUnitSampler, banque General MIDI du système (`gs_instruments.dls`), réverbe |

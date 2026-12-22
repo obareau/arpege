@@ -107,7 +107,7 @@ struct LibraryPreset: Identifiable {
 
 enum Library {
     static let styles: [(name: String, about: String)] = [
-        ("Classiques", "Les 8 motifs de départ"),
+        ("Classiques", "Les motifs de départ et les arpèges de toujours"),
         ("Disco de Munich", "Basses en octaves qui galopent, à la Giorgio Moroder"),
         ("Robots de Düsseldorf", "Mécanique, sec, minimal, à la Kraftwerk"),
         ("École de Berlin", "Longues séquences hypnotiques, Tangerine Dream, Klaus Schulze"),
@@ -475,7 +475,8 @@ enum Library {
               seq: "12/ -12 . 7/ -5 . 3/ -9 . 0~ 0 0 . . . .", bpm: 92, program: 52, gate: 0.6),
     ]
 
-    static var everything: [LibraryPreset] { classics + all }
+    /// L'ordre compte : dans chaque style, les motifs d'origine viennent en premier.
+    static let everything: [LibraryPreset] = classics + moreClassics + all + more
 
     static func pattern(_ p: LibraryPreset) -> Pattern {
         if let c = p.custom { return c }

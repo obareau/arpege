@@ -182,20 +182,26 @@ struct LibraryPicker: View {
                 .padding(16)
                 Spacer()
             } else {
-                ScrollView {
-                    LazyVStack(spacing: 4) {
-                        ForEach(presets) { p in
-                            if let uid = p.userID {
-                                HStack(spacing: 6) {
+                ScrollViewReader { reader in
+                    ScrollView {
+                        LazyVStack(spacing: 4) {
+                            ForEach(presets) { p in
+                                if let uid = p.userID {
+                                    HStack(spacing: 6) {
+                                        PresetRow(preset: p, loaded: store.libLoaded == p.id) { store.load(p) }
+                                        userActions(uid)
+                                    }
+                                } else {
                                     PresetRow(preset: p, loaded: store.libLoaded == p.id) { store.load(p) }
-                                    userActions(uid)
                                 }
-                            } else {
-                                PresetRow(preset: p, loaded: store.libLoaded == p.id) { store.load(p) }
                             }
                         }
+                        .padding(.horizontal, 8).padding(.bottom, 8)
                     }
-                    .padding(.horizontal, 8).padding(.bottom, 8)
+                    .id(style)   // chaque style repart du haut de sa liste…
+                    .onAppear {  // … sauf si le motif chargé s'y trouve
+                        if let l = store.libLoaded, presets.contains(where: { $0.id == l }) { reader.scrollTo(l, anchor: .center) }
+                    }
                 }
             }
         }
