@@ -10,7 +10,14 @@ App native SwiftUI pour macOS 12.3 (Monterey) et plus récent, sur Apple Silicon
 
 ## Télécharger
 
-**[Dernière version](https://github.com/obareau/arpege/releases/latest)** : décompresser le zip, glisser **Arpège.app** dans Applications, puis au premier lancement faire clic droit → **Ouvrir**.
+**[Dernière version](https://github.com/obareau/arpege/releases/latest)** : décompresser le zip, glisser **Arpège.app** dans Applications, puis autoriser le premier lancement :
+
+- **macOS 12 à 14** : clic droit sur l'app → **Ouvrir** ;
+- **macOS 15 et plus récent** : ouvrir l'app une fois, puis Réglages Système → Confidentialité et sécurité → **Ouvrir quand même**.
+
+## Manuel
+
+**[Le manuel d'Arpège en PDF](docs/Arpege-manuel.pdf)** (24 pages, à lire ou à imprimer) : prise en main, chaque fonction pas à pas, dépannage, mémo des raccourcis, catalogue des 304 motifs et des 136 gammes, grille vierge à remplir au crayon.
 
 ## 304 motifs prêts à jouer
 
@@ -264,7 +271,9 @@ bash build_app.sh --install  # copie aussi dans ~/Applications
 
 Le script compile Apple Silicon et Intel séparément, puis assemble les deux en une app universelle qui vise macOS 12.3 ; le commentaire en tête de `build_app.sh` explique pourquoi.
 
-L'app est signée « ad hoc », sans notarisation Apple. Au premier lancement d'une copie téléchargée, faire clic droit → **Ouvrir**.
+L'app est signée « ad hoc », sans notarisation Apple. Pour le premier lancement d'une copie téléchargée, voir [Télécharger](#télécharger).
+
+`bash scripts/manuel/faire_manuel.sh` refait le manuel PDF à partir de l'app : captures, motifs et gammes sont repris du code. Il demande `ffmpeg`, `python3` et Google Chrome.
 
 ## Organisation du code
 
