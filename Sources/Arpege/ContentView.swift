@@ -2,6 +2,8 @@ import SwiftUI
 
 struct ContentView: View {
     @ObservedObject var store: Store
+    /// Grille seule : les bandes de réglage sont repliées, les lignes gagnent leur place.
+    @AppStorage("bigGrid") private var bigGrid = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -13,34 +15,11 @@ struct ContentView: View {
                     VStack(spacing: 2) {
                         StepKeys(store: store, live: store.live)
                             .frame(height: 32)
+                            .overlay(alignment: .leading) { gridButton }
                         SequenceGrid(store: store, live: store.live)
                             .frame(minHeight: 160)
                     }
-                    StepLane(store: store, live: store.live, title: "vél", lane: .vel,
-                             value: { Double($0.vel) / 127 },
-                             set: { s, f in s.vel = max(1, Int((f * 127).rounded())) })
-                        .frame(height: 46)
-                    StepLane(store: store, live: store.live, title: "durée", lane: .gate,
-                             value: { $0.gate },
-                             set: { s, f in s.gate = max(0.05, f) })
-                        .frame(height: 32)
-                    StepLane(store: store, live: store.live, title: "proba", lane: .prob,
-                             value: { $0.prob },
-                             set: { s, f in s.prob = (f * 20).rounded() / 20 },
-                             caption: { $0.prob < 1 ? "\(Int(($0.prob * 100).rounded()))%" : nil })
-                        .frame(height: 32)
-                        .help("Chance que le pas joue à chaque passage (glisser vers le bas pour la baisser)")
-                    StepLane(store: store, live: store.live, title: "rafale", lane: .ratchet,
-                             value: { Double($0.ratchet - 1) / Double(Step.maxRatchet - 1) },
-                             set: { s, f in s.ratchet = 1 + Int((f * Double(Step.maxRatchet - 1)).rounded()) },
-                             segments: Step.maxRatchet,
-                             caption: { $0.ratchet > 1 ? "×\($0.ratchet)" : nil })
-                        .frame(height: 32)
-                        .help("Ratchet : nombre de notes en rafale dans le pas (1 à 4)")
-                    LinkLane(store: store)
-                        .frame(height: 22)
-                    CondLane(store: store, live: store.live)
-                        .frame(height: 22)
+                    if !bigGrid { lanes }
                     KeyboardHint(store: store, live: store.live)
                     PianoView(store: store, live: store.live)
                         .frame(height: 80)
@@ -57,6 +36,46 @@ struct ContentView: View {
         .background(Theme.bg)
         .preferredColorScheme(.dark)
         .tint(Theme.accent)
+    }
+
+    private var gridButton: some View {
+        Button { bigGrid.toggle() } label: {
+            Image(systemName: bigGrid ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
+                .font(.system(size: 9, weight: .bold))
+                .frame(width: 24, height: 18)
+        }
+        .buttonStyle(KeyCapStyle(lit: bigGrid))
+        .help(bigGrid ? "Remettre les réglages des pas (vélocité, durée, probabilité…)"
+                      : "Grande grille : replier les réglages des pas")
+        .accessibilityLabel(bigGrid ? "Remettre les réglages des pas" : "Grande grille")
+    }
+
+    @ViewBuilder private var lanes: some View {
+        StepLane(store: store, live: store.live, title: "vél", lane: .vel,
+                 value: { Double($0.vel) / 127 },
+                 set: { s, f in s.vel = max(1, Int((f * 127).rounded())) })
+            .frame(height: 46)
+        StepLane(store: store, live: store.live, title: "durée", lane: .gate,
+                 value: { $0.gate },
+                 set: { s, f in s.gate = max(0.05, f) })
+            .frame(height: 32)
+        StepLane(store: store, live: store.live, title: "proba", lane: .prob,
+                 value: { $0.prob },
+                 set: { s, f in s.prob = (f * 20).rounded() / 20 },
+                 caption: { $0.prob < 1 ? "\(Int(($0.prob * 100).rounded()))%" : nil })
+            .frame(height: 32)
+            .help("Chance que le pas joue à chaque passage (glisser vers le bas pour la baisser)")
+        StepLane(store: store, live: store.live, title: "rafale", lane: .ratchet,
+                 value: { Double($0.ratchet - 1) / Double(Step.maxRatchet - 1) },
+                 set: { s, f in s.ratchet = 1 + Int((f * Double(Step.maxRatchet - 1)).rounded()) },
+                 segments: Step.maxRatchet,
+                 caption: { $0.ratchet > 1 ? "×\($0.ratchet)" : nil })
+            .frame(height: 32)
+            .help("Ratchet : nombre de notes en rafale dans le pas (1 à 4)")
+        LinkLane(store: store)
+            .frame(height: 22)
+        CondLane(store: store, live: store.live)
+            .frame(height: 22)
     }
 }
 

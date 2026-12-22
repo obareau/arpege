@@ -154,6 +154,10 @@ Sous la grille, une bande par réglage :
 
 Au-dessus de la grille, une **touche par pas** : claire, le pas joue ; sombre, il se tait. Un clic l'allume ou l'éteint, un glisser en change plusieurs. Elle porte le numéro du pas, en gras sur les temps, avec un voyant orange sur les débuts de mesure. En lecture, la touche du pas joué s'enfonce et s'allume.
 
+La grille se lit comme une partition : papier clair, une touche de piano par ligne, un temps sur deux ombré, le nom de la note écrit dedans ou juste à côté. Les lignes hors de la gamme sont grisées et le pas en cours passe au noir. Le bouton **⤢**, à gauche des touches, replie les réglages et donne toute la hauteur aux notes : pratique dans une petite fenêtre.
+
+![Grande grille : les réglages des pas repliés](docs/grande-grille.png)
+
 ### Enchaîner les motifs
 
 La barre **CHAÎNE** joue une suite de motifs en boucle, comme `A A B E` dans la capture ci-dessus. Chaque motif joue un passage complet avant le suivant.
@@ -218,6 +222,7 @@ Toutes sont ramenées à l'accord tempéré, c'est-à-dire aux 12 demi-tons du c
 
 | Où | Quoi |
 |---|---|
+| Bouton ⤢, à gauche des touches des pas | Grande grille : replie les réglages des pas, les lignes gagnent leur place. Un second clic les remet |
 | Grille | Un clic pose la note, un second clic sur la même note éteint le pas, un glisser remplit plusieurs pas |
 | Touches des pas | Un clic allume ou éteint le pas, un glisser en change plusieurs. La note écrite est gardée |
 | Potards SWING / VOLUME / RÉVERBE | Glisser vers le haut ou le bas, double-clic pour la valeur d'origine |
@@ -244,6 +249,7 @@ Les octaves suivent la convention française : le Do central (MIDI 60) s'appelle
 
 | Version | Nouveautés |
 |---|---|
+| 1.14 | La grille claire : papier ivoire, touches de piano, notes nommées, temps ombrés ; bouton « grande grille » |
 | 1.13 | La machine dessinée : une touche lumineuse par pas, emplacements avec le dessin du motif, faders, potards, vumètres qui suivent le vrai son et les vraies notes, clavier en relief |
 | 1.12 | La bibliothèque double : 16 motifs par style, 304 en tout |
 | 1.11 | Polymétrie, pas conditionnels et Fill, avec 8 motifs polymétriques (152 en tout) ; la barre d'outils tient dans une petite fenêtre |

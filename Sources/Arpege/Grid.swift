@@ -1,5 +1,11 @@
 import SwiftUI
 
+/// La feuille claire de la grille : papier, encre, et rien qui ne serve à lire.
+enum Sheet {
+    static let paper = Color(hex: 0xF4F0E8), shade = Color(hex: 0xD3CCBF), root = Color(hex: 0xFFD9B8)
+    static let hair = Color(hex: 0xC9C2B5), beat = Color(hex: 0x9C958A), bar = Color(hex: 0x3A3632), ink = Color(hex: 0x1A1816)
+}
+
 /// La grille : une colonne par pas, une ligne par demi-ton (−12 … +12) autour
 /// de la touche jouée. Cliquer pose la note, recliquer dessus éteint le pas,
 /// glisser peint plusieurs pas d'un geste.
@@ -64,7 +70,7 @@ struct SequenceGrid: View {
         let here = live.playing && live.pattern == store.settings.current   // ce motif joue-t-il ?
         if here && live.step >= 0 && live.step < p.length {
             let r = CGRect(x: x0 + CGFloat(live.step) * colW, y: 0, width: colW, height: size.height)
-            ctx.fill(Path(r), with: .color(Theme.ink.opacity(0.06)))
+            ctx.fill(Path(r), with: .color(Theme.accent.opacity(0.20)))
         }
         // Les pas, avec les valeurs que chaque bande leur donne à ce tour-ci
         let base = here ? loopStart(p) : 0
@@ -81,44 +87,51 @@ struct SequenceGrid: View {
                 let wr = Pattern.range.upperBound - s.note
                 let cx = x0 + CGFloat(c) * colW + colW / 2, cy = CGFloat(wr) * rowH + rowH / 2
                 ctx.stroke(Path(ellipseIn: CGRect(x: cx - 3, y: cy - 3, width: 6, height: 6)),
-                           with: .color(Theme.accent.opacity(0.6)), lineWidth: 1)
+                           with: .color(Sheet.ink.opacity(0.7)), lineWidth: 1)
                 let sy = CGFloat(Pattern.range.upperBound - shown) * rowH + rowH / 2
                 var line = Path(); line.move(to: CGPoint(x: cx, y: cy)); line.addLine(to: CGPoint(x: cx, y: sy))
-                ctx.stroke(line, with: .color(Theme.accent.opacity(0.35)), style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
+                ctx.stroke(line, with: .color(Sheet.ink.opacity(0.45)), style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
             }
             let r = Pattern.range.upperBound - (s.on ? shown : s.note)
-            let cell = CGRect(x: x0 + CGFloat(c) * colW + 2, y: CGFloat(r) * rowH + 1.5,
+            let cell = CGRect(x: x0 + CGFloat(c) * colW + 2, y: CGFloat(r) * rowH + 0.5,
                               width: max(2, (colW - 4) * (s.on && s.link == .none ? max(0.25, s.gate) : 1)),
-                              height: max(2, rowH - 3))
+                              height: max(3, rowH - 1.5))
             let path = Path(roundedRect: cell, cornerRadius: min(4, rowH / 3))
             if s.on {
-                // Opacité = vélocité × probabilité ; un pas incertain a un contour pointillé.
-                let a = (0.4 + 0.6 * Double(s.vel) / 127) * (0.3 + 0.7 * s.prob) * (waiting ? 0.25 : 1)
+                // Teinte = vélocité × probabilité ; un pas incertain a un contour pointillé.
+                // Le pas qui joue passe à l'encre : il se voit sans halo.
+                let now = c == live.step && here && !waiting
+                let a = (0.55 + 0.45 * Double(s.vel) / 127) * (0.45 + 0.55 * s.prob) * (waiting ? 0.3 : 1)
+                let fill = now ? Sheet.ink : Theme.accent.opacity(a)
                 let rt = max(1, min(Step.maxRatchet, s.ratchet))
                 if rt == 1 {
-                    ctx.fill(path, with: .color(Theme.accent.opacity(a)))
+                    ctx.fill(path, with: .color(fill))
                 } else {
                     // Ratchet : la cellule est découpée en autant de frappes.
                     let pw = (colW - 4) / CGFloat(rt)
                     for i in 0..<rt {
                         let piece = CGRect(x: x0 + CGFloat(c) * colW + 2 + CGFloat(i) * pw, y: cell.minY,
                                            width: max(2, pw - 2), height: cell.height)
-                        ctx.fill(Path(roundedRect: piece, cornerRadius: min(3, rowH / 3)),
-                                 with: .color(Theme.accent.opacity(a)))
+                        ctx.fill(Path(roundedRect: piece, cornerRadius: min(3, rowH / 3)), with: .color(fill))
                     }
                 }
                 if s.prob < 1 || s.cond != .always {
-                    ctx.stroke(path, with: .color(Theme.accent.opacity(0.8)),
-                               style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
+                    ctx.stroke(path, with: .color(Sheet.ink.opacity(waiting ? 0.35 : 0.8)),
+                               style: StrokeStyle(lineWidth: 1, dash: [3, 2]))
                 }
-                if c == live.step && here {
-                    ctx.stroke(path, with: .color(Theme.ink), lineWidth: 1.5)
-                    var glow = ctx
-                    glow.addFilter(.blur(radius: 6))
-                    glow.fill(path, with: .color(Theme.accent.opacity(0.8)))
+                // Le nom de la note : dedans s'il tient, sinon juste à droite, dans son pas.
+                if rt == 1 && rowH >= 11 && store.settings.playMode != .chord {
+                    let name = NoteName.short(root + shown), pt = min(10, rowH * 0.66)
+                    let need = CGFloat(name.count) * pt * 0.61 + 4
+                    let inside = cell.width >= need
+                    if inside || colW - 4 - cell.width >= need {
+                        ctx.draw(Text(name).font(Theme.mono(pt, .bold))
+                                    .foregroundColor(now && inside ? Sheet.paper : Sheet.ink.opacity(waiting ? 0.4 : 1)),
+                                 at: CGPoint(x: (inside ? cell.minX : cell.maxX) + 3, y: cell.midY), anchor: .leading)
+                    }
                 }
             } else {
-                ctx.stroke(path, with: .color(Theme.dim), style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
+                ctx.stroke(path, with: .color(Sheet.beat), style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
             }
         }
         // Liens : trait plein = lié, pointillé en pente = glissando vers le pas suivant.
@@ -137,21 +150,21 @@ struct SequenceGrid: View {
             var path = Path()
             if s.link == .tie {
                 path.move(to: CGPoint(x: x1 - 4, y: y1))
-                path.addQuadCurve(to: CGPoint(x: x2 + 4, y: y2),
+                path.addQuadCurve(to: CGPoint(x: x2 + 1, y: y2),
                                   control: CGPoint(x: (x1 + x2) / 2, y: min(y1, y2) - rowH * 0.9))
-                ctx.stroke(path, with: .color(Theme.ink.opacity(0.85)), lineWidth: 1.5)
+                ctx.stroke(path, with: .color(Sheet.ink.opacity(0.8)), lineWidth: 1.5)
             } else {
                 let start = CGPoint(x: x0 + CGFloat(c) * colW + colW * 0.25, y: y1)
                 path.move(to: start)
                 path.addLine(to: CGPoint(x: x2, y: y2))
-                ctx.stroke(path, with: .color(Theme.ink.opacity(0.85)),
+                ctx.stroke(path, with: .color(Sheet.ink.opacity(0.8)),
                            style: StrokeStyle(lineWidth: 1.5, dash: [3, 2]))
             }
         }
     }
 }
 
-/// Les plots, les noms de notes et les temps : dessinés une fois, pas à chaque pas joué.
+/// La feuille, les touches de piano, les noms de notes et les temps : dessinés une fois, pas à chaque pas joué.
 private struct GridBack: View, Equatable {
     let store: Store
     let length: Int
@@ -172,30 +185,30 @@ private struct GridBack: View, Equatable {
     }
 
     private func draw(_ ctx: GraphicsContext, _ size: CGSize, x0: CGFloat, colW: CGFloat, rowH: CGFloat) {
-        // Lignes : fond selon touche noire / blanche, ligne 0 = la touche jouée.
+        let chordMode = settings.playMode == .chord
+        let scaled = (0..<12).contains { !store.inScale(root + $0, root: root) }
+        ctx.fill(Path(CGRect(x: x0, y: 0, width: size.width - x0, height: size.height)), with: .color(Sheet.paper))
+        var plates: [(CGRect, Bool)] = []
+        var names: [(Text, CGPoint)] = []        // écrits après toutes les touches
+        // Lignes unies : grisées si la note est hors de la gamme (ou, sans gamme,
+        // si c'est une touche noire) ; la ligne 0, la touche jouée, est orangée.
         for r in 0..<rows {
             let off = Pattern.range.upperBound - r
             let y = CGFloat(r) * rowH
             let rect = CGRect(x: x0, y: y, width: size.width - x0, height: rowH)
             let note = root + off
-            let chordMode = settings.playMode == .chord
             let ok = chordMode ? true : store.inScale(note, root: root)
-            var fill = NoteName.isBlack(note) ? Color(hex: 0x121110) : Color(hex: 0x1E1C1B)
-            if store.scaleOn && !chordMode { fill = ok ? Color(hex: 0x211F1D) : Color(hex: 0x0D0D0D) }
-            if off == 0 { fill = Theme.accent.opacity(ok ? 0.10 : 0.05) }
-            // Une rangée de plots en caoutchouc, un par pas.
-            if rowH > 6 && colW > 8 {
-                var pads = Path()
-                for c in 0..<length {
-                    pads.addRoundedRect(in: CGRect(x: x0 + CGFloat(c) * colW + 1.5, y: y + 0.75, width: colW - 3, height: rowH - 1.5),
-                                        cornerSize: CGSize(width: 3, height: 3))
-                }
-                ctx.fill(pads, with: .color(fill))
-            } else { ctx.fill(Path(rect), with: .color(fill)) }
-            if off % 12 == 0 {
-                ctx.fill(Path(CGRect(x: x0, y: y + rowH - 1, width: size.width - x0, height: 1)),
-                         with: .color(off == 0 ? Theme.accent.opacity(0.35) : Theme.dim.opacity(0.6)))
-            }
+            let grey = !chordMode && (scaled ? !ok : NoteName.isBlack(note))
+            if off == 0 || grey { ctx.fill(Path(rect), with: .color(off == 0 ? Sheet.root : Sheet.shade)) }
+            ctx.fill(Path(CGRect(x: x0, y: y + rowH - 0.5, width: size.width - x0, height: off % 12 == 0 ? 1 : 0.5)),
+                     with: .color(off % 12 == 0 ? Sheet.beat : Sheet.hair))
+            // Une touche de piano par ligne.
+            let black = !chordMode && NoteName.isBlack(note)
+            let key = CGRect(x: 0, y: y + 0.5, width: x0 - 3, height: rowH - 1)
+            ctx.fill(Path(roundedRect: key, cornerRadius: min(2, rowH / 4)),
+                     with: .color(off == 0 ? Theme.accent : black ? Color(hex: 0x1D1B19) : Sheet.paper.opacity(ok ? 1 : 0.55)))
+            // Lignes très fines : seulement quelques noms, mais lisibles.
+            guard rowH >= 10.5 || [0, 5, 7, 12].contains(abs(off)) else { continue }
             // Étiquette : décalage + nom de la note réellement jouée
             var label = off == 0 ? "● \(NoteName.short(note))"
                 : String(format: "%+d %@", off, NoteName.short(note))
@@ -215,18 +228,29 @@ private struct GridBack: View, Equatable {
                     label = off == 0 ? "● rythme" : ""
                 }
             }
-            ctx.draw(Text(label)
-                        .font(Theme.mono(min(10, rowH * 0.75), off == 0 ? .bold : .regular))
-                        .foregroundColor(!ok ? Theme.dim
-                                         : (off == 0 ? Theme.accent : (off % 12 == 0 ? Theme.ink : Theme.muted))),
-                     at: CGPoint(x: x0 - 6, y: y + rowH / 2), anchor: .trailing)
+            if rowH < 10.5 {   // une étiquette claire à cheval sur les touches voisines
+                plates.append((CGRect(x: 30, y: min(size.height - 10, max(0, y + rowH / 2 - 5)), width: x0 - 33, height: 10), off == 0))
+            }
+            let tint = off == 0 ? Sheet.ink : black && rowH >= 10.5 ? Color(hex: ok ? 0xF2F2F2 : 0x77716A) : Sheet.ink.opacity(ok ? 1 : 0.5)
+            names.append((Text(label)
+                        .font(Theme.mono(rowH >= 10.5 ? min(10.5, rowH * 0.72) : 8, off % 12 == 0 ? .bold : .regular))
+                        .foregroundColor(tint), CGPoint(x: x0 - 9, y: min(size.height - 5, max(5, y + rowH / 2)))))
         }
-        // Colonnes : séparations, temps forts tous les 4 pas, tête de lecture.
+        for (rect, root) in plates { ctx.fill(Path(roundedRect: rect, cornerRadius: 2), with: .color(root ? Theme.accent : Sheet.paper)) }
+        for (text, at) in names { ctx.draw(text, at: at, anchor: .trailing) }
+        // Un temps sur deux, légèrement ombré : on compte les pas d'un coup d'œil.
+        var beat = -1, dark = Path()
+        for c in 0..<length {
+            if settings.stepLevel(c) > 0 || c == 0 { beat += 1 }
+            if beat % 2 == 1 { dark.addRect(CGRect(x: x0 + CGFloat(c) * colW, y: 0, width: colW, height: size.height)) }
+        }
+        ctx.fill(dark, with: .color(.black.opacity(0.06)))
+        // Colonnes : trait fin par pas, moyen par temps, épais par mesure.
         for c in 0...length {
             let x = x0 + CGFloat(c) * colW
             let level = c == length ? 2 : settings.stepLevel(c)
-            ctx.fill(Path(CGRect(x: x, y: 0, width: level == 2 ? 2 : 1, height: size.height)),
-                     with: .color(level == 2 ? Theme.muted.opacity(0.8) : (level == 1 ? Theme.dim : Theme.line.opacity(0.7))))
+            ctx.fill(Path(CGRect(x: x, y: 0, width: level == 2 ? 2 : level == 1 ? 1 : 0.5, height: size.height)),
+                     with: .color(level == 2 ? Sheet.bar : level == 1 ? Sheet.beat : Sheet.hair))
         }
     }
 }

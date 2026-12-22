@@ -95,6 +95,7 @@ page("Le motif", h2("Dessiner un motif")
      + table(["Geste", "Effet"], [
          ["Clic dans la grille", "Pose la note. Un second clic sur la même note éteint le pas"],
          ["Glisser dans la grille", "Peint plusieurs pas d'un coup, ou les éteint si tu pars d'une note allumée"],
+         ["Bouton ⤢, à gauche des touches des pas", "Grande grille : replie les réglages des pas pour donner leur place aux notes. Un second clic les remet"],
          ["Touches des pas", "Au-dessus de la grille. Clic : allume ou éteint le pas, en gardant sa note. Glisser : en change plusieurs"],
          ["Double-clic sur le nom", f"Renomme le motif, {k('Entrée')} ou {k('Échap')} pour valider"],
          [f"pas {k('−')} {k('+')}", "Change la longueur. Tu peux aussi glisser sur le nombre, vers le haut ou le bas"],
@@ -235,7 +236,7 @@ page("Construire un morceau", h2("Enchaîner les motifs")
      + '<table class="sig">' + "".join("<tr>" + "".join(f"<td>{m}</td>" for m in r) + "</tr>" for r in D["mesures"]) + "</table>"
      + f"<p>Tu peux aussi régler librement le nombre de temps et la valeur du temps, de 1 à 32. {k('Motif = 1 mesure')} donne au motif la longueur d'une mesure.</p>"
      + h2("Les gammes")
-     + f"<p>Choisis une gamme : chaque note jouée est ramenée sur la plus proche de la gamme. Il y a {N_GAMMES} gammes, avec une recherche. « Chromatique » ne déplace rien. Les notes hors gamme sont assombries sur la grille et le piano.</p>"
+     + f"<p>Choisis une gamme : chaque note jouée est ramenée sur la plus proche de la gamme. Il y a {N_GAMMES} gammes, avec une recherche. « Chromatique » ne déplace rien. Les notes hors gamme sont grisées sur la grille et le piano.</p>"
      + table(["Tonique", "Effet"], [["<b>Une note fixe</b>", "Tout reste dans la même gamme, quelle que soit la touche. Idéal pour improviser sans fausse note"],
                                     ["<b>Suit la touche</b>", "La touche jouée devient la tonique : la gamme se déplace avec toi"]]))
 
