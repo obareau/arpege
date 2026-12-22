@@ -2,7 +2,7 @@
 
 **Séquenceur arpégiateur pour macOS** : tu dessines un motif, tu joues une touche, tout le motif suit.
 
-**144 motifs prêts à jouer en 18 styles**, un mode accord à 24 ordres de jeu, et tes propres motifs dans la bibliothèque.
+**152 motifs prêts à jouer en 19 styles**, un mode accord à 24 ordres de jeu, et tes propres motifs dans la bibliothèque.
 
 ![Arpège en lecture](docs/screenshot.png)
 
@@ -12,11 +12,11 @@ App native SwiftUI pour macOS 12.3 (Monterey) et plus récent, sur Apple Silicon
 
 **[Dernière version](https://github.com/obareau/arpege/releases/latest)** : décompresser le zip, glisser **Arpège.app** dans Applications, puis au premier lancement faire clic droit → **Ouvrir**.
 
-## 144 motifs prêts à jouer
+## 152 motifs prêts à jouer
 
-![La bibliothèque : 144 motifs en 18 styles](docs/bibliotheque.png)
+![La bibliothèque : 152 motifs en 19 styles](docs/bibliotheque.png)
 
-Arpège n'arrive pas vide. Le bouton **BIBLIOTHÈQUE** ouvre **144 motifs écrits à la main, rangés en 18 styles**, de la disco de Munich au dub techno, en passant par l'école de Berlin, l'acid, le krautrock, le minimalisme, la chiptune et l'univers Robōtariis.
+Arpège n'arrive pas vide. Le bouton **BIBLIOTHÈQUE** ouvre **152 motifs écrits à la main, rangés en 19 styles**, de la disco de Munich au dub techno, en passant par l'école de Berlin, l'acid, le krautrock, le minimalisme, la chiptune et l'univers Robōtariis.
 
 Un clic, et le motif joue : notes, rythme, tempo, division, timbre, tout est réglé. Tu touches une note du clavier, il suit.
 
@@ -39,6 +39,7 @@ Un clic, et le motif joue : notes, rythme, tempo, division, timbre, tout est ré
 | **Modulaire** | Côte ouest et Eurorack : hasard, triggers, glissés de tension | Côte ouest · Huit pas · Horloge divisée · Échantillonneur-bloqueur · Cloches de métal · Cascade de triggers · LFO sur la hauteur · Patch du café |
 | **Chiptune** | Consoles 8 bits : arpèges éclair et carrés qui piquent | Niveau 1 · Boss final · Bonus · Donjon · Accord éclair · Écran titre · Plateformes · Partie terminée |
 | **Dub techno** | Accords courts, échos, et beaucoup d'air entre les notes | Bassin d'écho · Profondeur · Brume de quai · Station dub · Gouttes · Chaleur · Fréquence fantôme · Contretemps seul |
+| **Polymétrie** | Des bandes de longueurs différentes : ça tourne sans se répéter | Cinq contre seize · Trois horloges · Mélodie qui glisse · Planètes · Métier à tisser · Moteur bancal · Visites rares · Engrenages |
 | **Robōtariis** | Usines endormies, signaux perdus, gammes japonaises | Signal Robōtariis · Usine endormie · Rouille et néons · Hirajōshi mécanique · Radio pirate · Pas de géant · Circuit imprimé · Dernière transmission |
 
 **Ce qu'ils ont dans le ventre** : chaque motif se sert de ce qu'un pas sait faire. Accents et notes douces, notes liées, glissandos façon 303, rafales, notes qui ne jouent qu'une fois sur deux ou sur quatre. Certains ont des longueurs impaires (3, 5, 7, 11, 13, 15 pas) qui se décalent sur la mesure à chaque tour.
@@ -77,14 +78,14 @@ Les motifs perso sont rangés à part, dans `~/Library/Application Support/Arpeg
   - **Touche** : le motif ne joue que tant qu'une touche est enfoncée.
   - Avec l'option **relance**, chaque nouvelle touche fait repartir le motif au pas 1.
 - **Réglages de lecture** : tempo (avec TAP), division (1/4, 1/8, 1/8T, 1/16, 1/16T, 1/32), swing, sens (avant, arrière, aller-retour, hasard), répétition sur 1 à 4 octaves.
-- **8 emplacements de motifs** (A à H), à remplir depuis la [bibliothèque de 144 motifs](#144-motifs-prêts-à-jouer).
+- **8 emplacements de motifs** (A à H), à remplir depuis la [bibliothèque de 152 motifs](#152-motifs-prêts-à-jouer).
 - **Outils sur le motif** : décaler, transposer d'un demi-ton, motif au hasard, effacer, copier-coller, revenir au motif d'origine.
 
 ### Polymétrie, tours et Fill
 
 ![Un motif de 16 pas avec des accents sur 5 et des durées sur 7](docs/polymetrie.png)
 
-Trois façons de faire vivre un motif sans le réécrire :
+Trois façons de faire vivre un motif sans le réécrire. Pour les entendre tout de suite, charge un motif du style **Polymétrie** dans la bibliothèque.
 
 - **Polymétrie** : les bandes vélocité, durée, proba et rafale peuvent tourner chacune sur leur propre longueur. Clique sur le petit **=** à gauche d'une bande et choisis un nombre de pas, de 1 à 32. Des accents sur 5 pas contre 16 notes ne retombent en place qu'au bout de 80 pas. **= motif** raccroche la bande.
 - **Tours** : la bande **TOUR** dit quand un pas joue. **2:4** = au 2e tour sur 4, **1:2** = un tour sur deux, jusqu'au 8e tour sur 8. En lecture, le numéro du tour s'affiche et les pas qui attendent leur tour s'effacent.
@@ -231,7 +232,7 @@ Les octaves suivent la convention française : le Do central (MIDI 60) s'appelle
 
 | Version | Nouveautés |
 |---|---|
-| 1.11 | Polymétrie, pas conditionnels et Fill ; la barre d'outils tient dans une petite fenêtre |
+| 1.11 | Polymétrie, pas conditionnels et Fill, avec 8 motifs polymétriques (152 en tout) ; la barre d'outils tient dans une petite fenêtre |
 | 1.10.1 | Tourne dès macOS 12.3 (Monterey) au lieu de macOS 13 |
 | 1.10 | Muter : variantes du motif en un clic, avec retour arrière · Générateur euclidien |
 | 1.9 | 64 nouveaux motifs en 8 styles : 144 en tout |
@@ -273,7 +274,7 @@ L'app est signée « ad hoc », sans notarisation Apple. Au premier lancement d'
 | `Groove.swift`, `GrooveViews.swift` | Polymétrie, tours et Fill : les règles, communes à la lecture et à l'export, puis les contrôles |
 | `Mutate.swift`, `MutateViews.swift` | Muter et Euclide : la logique, testable seule, puis les boutons et le panneau |
 | `UserPresets.swift` | Motifs perso : format du fichier, import et fusion |
-| `Library.swift`, `LibraryPicker.swift` | Les 144 motifs (une ligne de texte par motif) et la fenêtre de la bibliothèque |
+| `Library.swift`, `LibraryPicker.swift` | Les 152 motifs (une ligne de texte par motif) et la fenêtre de la bibliothèque |
 | `ClipExport.swift` | Rendu d'un motif ou de la chaîne en fichier MIDI standard (format 0, 480 tics par noire) |
 | `MIDI.swift` | CoreMIDI : entrée, port virtuel, sortie vers un appareil |
 | `Synth.swift` | Son intégré : AVAudioUnitSampler, banque General MIDI du système (`gs_instruments.dls`), réverbe |

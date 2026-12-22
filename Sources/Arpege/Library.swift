@@ -10,6 +10,10 @@ import Foundation
 ///   `?` une chance sur deux        `??` une chance sur quatre
 ///   `*2` `*3` `*4` rafale          `~` lié au pas suivant     `/` glissando
 ///   `_` note longue                `>` note très courte
+///   `@2:4` au 2e tour sur 4        `@F` pendant le Fill      `@S` sauf pendant le Fill
+///
+/// `bands` donne à des bandes leur propre longueur (polymétrie), une valeur par pas :
+///   "vel 120 60 90 | gate 30 80 | prob 100 50 | raf 1 1 2"   (durée et proba en %)
 struct LibraryPreset: Identifiable {
     let name: String
     let style: String
@@ -22,6 +26,7 @@ struct LibraryPreset: Identifiable {
     var direction: Direction = .forward
     var swing: Double = 0
     var gate: Double = 0.5
+    var bands: String = ""
     /// Motif perso : le motif tel qu'enregistré, son identifiant, et s'il emporte ses réglages.
     var custom: Pattern? = nil
     var userID: UUID? = nil
@@ -30,7 +35,36 @@ struct LibraryPreset: Identifiable {
     var id: String { userID.map { "perso/" + $0.uuidString } ?? (style + "/" + name) }
     var isUser: Bool { userID != nil }
 
-    var pattern: Pattern { LibraryPreset.parse(seq, name: name, gate: gate) }
+    var pattern: Pattern {
+        var p = LibraryPreset.parse(seq, name: name, gate: gate)
+        LibraryPreset.applyBands(bands, to: &p)
+        return p
+    }
+
+    static func applyBands(_ s: String, to p: inout Pattern) {
+        for part in s.split(separator: "|") {
+            let w = part.split(separator: " ")
+            guard let key = w.first else { continue }
+            let vals = w.dropFirst().compactMap { Int($0) }.prefix(Pattern.maxSteps)
+            guard !vals.isEmpty else { continue }
+            for (i, v) in vals.enumerated() {
+                switch key {
+                case "vel": p.steps[i].vel = min(127, max(1, v))
+                case "gate": p.steps[i].gate = min(1, max(0.05, Double(v) / 100))
+                case "prob": p.steps[i].prob = min(1, max(0, Double(v) / 100))
+                case "raf": p.steps[i].ratchet = min(Step.maxRatchet, max(1, v))
+                default: break
+                }
+            }
+            switch key {
+            case "vel": p.lanes.vel = vals.count
+            case "gate": p.lanes.gate = vals.count
+            case "prob": p.lanes.prob = vals.count
+            case "raf": p.lanes.ratchet = vals.count
+            default: break
+            }
+        }
+    }
 
     static func parse(_ s: String, name: String, gate: Double) -> Pattern {
         var p = Pattern(name: name, notes: [nil])
@@ -49,6 +83,11 @@ struct LibraryPreset: Identifiable {
             st.note = min(Pattern.range.upperBound, max(Pattern.range.lowerBound, n))
             st.vel = 100
             var marks = String(rest)
+            if let at = marks.firstIndex(of: "@") {
+                let c = String(marks[marks.index(after: at)...])
+                st.cond = c == "F" ? .fill : (c == "S" ? .noFill : (Cond(rawValue: c) ?? .always))
+                marks = String(marks[..<at])
+            }
             if marks.contains("??") { st.prob = 0.25; marks = marks.replacingOccurrences(of: "??", with: "") }
             if marks.contains("?") { st.prob = 0.5 }
             if marks.contains("!") { st.vel = 125 }
@@ -85,6 +124,7 @@ enum Library {
         ("Modulaire", "Côte ouest et Eurorack : hasard, triggers, glissés de tension"),
         ("Chiptune", "Consoles 8 bits : arpèges éclair et carrés qui piquent"),
         ("Dub techno", "Accords courts, échos, et beaucoup d'air entre les notes"),
+        ("Polymétrie", "Des bandes de longueurs différentes : ça tourne sans se répéter"),
         ("Robōtariis", "Usines endormies, signaux perdus, gammes japonaises"),
     ]
 
@@ -389,6 +429,32 @@ enum Library {
               seq: "0'? . 0'?? . 7'? . 0' . 10'?? . 0'? . 3' . 0'?? .", bpm: 122, program: 102, gate: 0.25),
         .init(name: "Contretemps seul", style: "Dub techno", about: "Une note sur le contretemps, et l'espace autour",
               seq: ". 0 . . . 0' . . . 0 . . . 0' . 3'", bpm: 124, program: 87, gate: 0.3),
+
+        // MARK: Polymétrie
+        .init(name: "Cinq contre seize", style: "Polymétrie", about: "Les accents tournent sur 5, les notes sur 16",
+              seq: "0 7 12 3 0 7 10 12 0 7 12 3 0 5 7 10", bpm: 118, program: 81, gate: 0.4,
+              bands: "vel 125 60 88 52 104"),
+        .init(name: "Trois horloges", style: "Polymétrie", about: "8 notes, 5 accents, 3 durées, en cristal",
+              seq: "0 3 7 10 12 10 7 3", bpm: 108, program: 98, octaves: 1,
+              bands: "vel 120 64 80 56 96 | gate 20 90 45"),
+        .init(name: "Mélodie qui glisse", style: "Polymétrie", about: "Cinq notes tournent, les accents tiennent le 4/4",
+              seq: "0 3 7 10 12", bpm: 122, program: 80, gate: 0.35,
+              bands: "vel 125 58 74 58 108 58 74 58 118 58 74 58 108 58 90 74"),
+        .init(name: "Planètes", style: "Polymétrie", about: "Orbites de 7, 4 et 5 croches, l'alignement est rare",
+              seq: "0 7 12 5 10 3 7", rate: .eighth, bpm: 96, program: 88, octaves: 2,
+              bands: "vel 112 70 90 62 | gate 95 40 70 95 30"),
+        .init(name: "Métier à tisser", style: "Polymétrie", about: "Marimba en triolets, la trame sur 5, la chaîne sur 7",
+              seq: "0 7 3 10 7 12 5 10 0 7 5 3", rate: .eighthT, bpm: 126, program: 12,
+              bands: "vel 118 66 82 60 100 | gate 25 55 25 40 25 70 35"),
+        .init(name: "Moteur bancal", style: "Polymétrie", about: "Basse droite, accents sur 7, une rafale tous les 9 pas",
+              seq: "-12 -12 0 -12 -12 0 -12 -5 -12 -12 0 -12 -12 -2 0 -5", bpm: 128, program: 38, gate: 0.3,
+              bands: "vel 124 66 80 112 60 96 72 | raf 1 1 1 1 1 1 1 1 2"),
+        .init(name: "Visites rares", style: "Polymétrie", about: "Des notes qui ne passent qu'un tour sur 2, sur 4 ou sur 8",
+              seq: "0 . 7 3@2:2 . 0 10@3:4 . 0 . 7 12@4:4 . 5@1:2 . 3@8:8", bpm: 114, program: 11, gate: 0.6,
+              bands: "vel 116 70 92"),
+        .init(name: "Engrenages", style: "Polymétrie", about: "Rafales sur 7, durées sur 5 ; et tiens FILL",
+              seq: "0 12@F 0 3 -5@S 0 12@F 10 0 7@F 0 3 -2 12@F 5 12@F", bpm: 130, program: 87,
+              bands: "gate 25 60 30 45 20 | raf 1 1 2 1 1 1 3"),
 
         // MARK: Robōtariis
         .init(name: "Signal Robōtariis", style: "Robōtariis", about: "7 pas, l'indicatif d'une radio venue d'ailleurs",

@@ -348,7 +348,10 @@ struct PresetRow: View {
     private var details: String {
         guard preset.style != "Classiques" else { return "\(Library.pattern(preset).length) pas" }
         let prog = Presets.programs.first { $0.0 == preset.program }?.1 ?? ""
-        var d = "\(preset.pattern.length) pas · \(preset.rate.rawValue) · \(Int(preset.bpm)) bpm · \(prog)"
+        let p = Library.pattern(preset)
+        let own = [("vél", p.lanes.vel), ("durée", p.lanes.gate), ("proba", p.lanes.prob), ("rafale", p.lanes.ratchet)]
+            .filter { $0.1 > 0 }.map { "\($0.0) \($0.1)" }.joined(separator: ", ")
+        var d = "\(p.length) pas" + (own.isEmpty ? "" : " (\(own))") + " · \(preset.rate.rawValue) · \(Int(preset.bpm)) bpm · \(prog)"
         if preset.octaves > 1 { d += " · \(preset.octaves) oct." }
         if preset.direction != .forward { d += " · \(preset.direction.rawValue)" }
         return d
@@ -395,12 +398,12 @@ struct MiniPattern: View {
             let w = size.width / CGFloat(n)
             let range = CGFloat(Pattern.range.count - 1)
             for i in 0..<n {
-                let s = pattern.steps[i]
+                let s = pattern.resolved(i, at: i)
                 guard s.on else { continue }
                 let y = (CGFloat(Pattern.range.upperBound - s.note) / range) * (size.height - 6) + 1
                 let width = s.link == .none ? max(2, (w - 1) * max(0.35, s.gate)) : w
                 let r = CGRect(x: CGFloat(i) * w + 0.5, y: y, width: width, height: 4)
-                let alpha = (0.45 + 0.55 * Double(s.vel) / 127) * (s.prob < 1 ? 0.55 : 1)
+                let alpha = (0.45 + 0.55 * Double(s.vel) / 127) * (s.prob < 1 || s.cond != .always ? 0.55 : 1)
                 ctx.fill(Path(roundedRect: r, cornerRadius: 1),
                          with: .color((lit ? Theme.accent : Theme.accent.opacity(0.85)).opacity(alpha)))
             }
