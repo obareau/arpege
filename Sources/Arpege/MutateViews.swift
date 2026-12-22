@@ -23,7 +23,7 @@ struct MutateControls: View {
                 .foregroundStyle(Theme.accent)
                 .lineLimit(1)
                 .truncationMode(.head)
-                .frame(width: 120, alignment: .trailing)
+                .frame(minWidth: 0, idealWidth: 120, maxWidth: 120, alignment: .trailing)
                 .help("Ce que la dernière mutation a changé")
             Button(action: { store.mutate() }) {
                 HStack(spacing: 4) {
@@ -32,10 +32,12 @@ struct MutateControls: View {
                 }
             }
             .buttonStyle(ArpButtonStyle(prominent: true, compact: true))
+            .fixedSize()
             .help("Fait varier un à trois pas : une note, un accent, un silence, une rafale…  Chaque clic part de la variante en cours.")
 
             Button(depth > 1 ? "↶ \(depth)" : "↶") { store.undoMutation() }
                 .buttonStyle(ArpButtonStyle(compact: true))
+                .fixedSize()
                 .disabled(depth == 0)
                 .help(depth == 0 ? "Rien à défaire : le motif n'a pas été muté (ou a été retouché depuis)"
                                  : "Revenir à la variante d'avant (\(depth) en réserve)")

@@ -9,13 +9,14 @@ struct Step: Codable, Equatable {
     var prob: Double = 1       // 0 … 1 : chance que le pas joue à chaque passage
     var ratchet: Int = 1       // 1 … 4 : notes en rafale dans le pas
     var link: Link = .none     // liaison ou glissando vers le pas suivant
+    var cond: Cond = .always   // tours où le pas joue (1:2, 3:4, Fill…)
 
     static let maxRatchet = 4
 
     init(on: Bool = true, note: Int = 0, vel: Int = 100, gate: Double = 0.5, prob: Double = 1,
-         ratchet: Int = 1, link: Link = .none) {
+         ratchet: Int = 1, link: Link = .none, cond: Cond = .always) {
         self.on = on; self.note = note; self.vel = vel; self.gate = gate; self.prob = prob
-        self.ratchet = ratchet; self.link = link
+        self.ratchet = ratchet; self.link = link; self.cond = cond
     }
 
     /// Décodage tolérant : les motifs des versions antérieures n'ont ni prob ni ratchet.
@@ -28,6 +29,7 @@ struct Step: Codable, Equatable {
         prob = (try? c.decodeIfPresent(Double.self, forKey: .prob)) ?? 1
         ratchet = (try? c.decodeIfPresent(Int.self, forKey: .ratchet)) ?? 1
         link = (try? c.decodeIfPresent(Link.self, forKey: .link)) ?? .none
+        cond = (try? c.decodeIfPresent(Cond.self, forKey: .cond)) ?? .always
     }
 }
 
@@ -51,6 +53,7 @@ struct Pattern: Codable, Equatable {
     var name: String
     var length: Int
     var steps: [Step]
+    var lanes = LaneLengths()  // bandes qui tournent sur leur propre longueur
 
     init(name: String, notes: [Int?], vel: [Int]? = nil, gate: Double = 0.5) {
         self.name = name
@@ -62,6 +65,16 @@ struct Pattern: Codable, Equatable {
             s.append(Step(on: n != nil, note: n ?? 0, vel: v, gate: gate))
         }
         steps = s
+    }
+
+    /// Décodage tolérant : les fichiers d'avant la 1.11 n'ont pas de `lanes`.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        name = try c.decode(String.self, forKey: .name)
+        steps = Array(try c.decode([Step].self, forKey: .steps).prefix(Pattern.maxSteps))
+        while steps.count < Pattern.maxSteps { steps.append(Step(on: false)) }
+        length = min(Pattern.maxSteps, max(1, try c.decode(Int.self, forKey: .length)))
+        lanes = (try? c.decodeIfPresent(LaneLengths.self, forKey: .lanes)) ?? LaneLengths()
     }
 
     static let range = -12...12

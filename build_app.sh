@@ -7,7 +7,7 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BUILD="$HERE/build"
 APP="$BUILD/Arpège.app"
-VERSION="1.10.1"
+VERSION="1.11.0"
 
 echo "▸ compilation release (arm64 + x86_64)"
 # Deux compilations puis lipo : pour viser macOS 12, Swift lie une bibliothèque
@@ -15,10 +15,12 @@ echo "▸ compilation release (arm64 + x86_64)"
 # ne livrent plus qu'en arm64. La part Intel s'en passe : Arpège n'utilise ni
 # async/await ni la concurrence Swift, que cette bibliothèque rétro-porte surtout.
 ARMFLAGS=(--arch arm64 --scratch-path "$HERE/.build/arm64")
-swift build -c release --package-path "$HERE" "${ARMFLAGS[@]}" --product Arpege
 ARM="$(swift build -c release --package-path "$HERE" "${ARMFLAGS[@]}" --show-bin-path)/Arpege"
 X86FLAGS=(--arch x86_64 --scratch-path "$HERE/.build/x86_64" -Xswiftc -runtime-compatibility-version -Xswiftc none)
+# Chacune a son dossier : elles tournent en même temps.
+swift build -c release --package-path "$HERE" "${ARMFLAGS[@]}" --product Arpege & ARMPID=$!
 swift build -c release --package-path "$HERE" "${X86FLAGS[@]}" --product Arpege
+wait $ARMPID
 X86="$(swift build -c release --package-path "$HERE" "${X86FLAGS[@]}" --show-bin-path)/Arpege"
 BIN="$BUILD/Arpege-universel"
 mkdir -p "$BUILD"

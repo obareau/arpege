@@ -80,6 +80,18 @@ Les motifs perso sont rangés à part, dans `~/Library/Application Support/Arpeg
 - **8 emplacements de motifs** (A à H), à remplir depuis la [bibliothèque de 144 motifs](#144-motifs-prêts-à-jouer).
 - **Outils sur le motif** : décaler, transposer d'un demi-ton, motif au hasard, effacer, copier-coller, revenir au motif d'origine.
 
+### Polymétrie, tours et Fill
+
+![Un motif de 16 pas avec des accents sur 5 et des durées sur 7](docs/polymetrie.png)
+
+Trois façons de faire vivre un motif sans le réécrire :
+
+- **Polymétrie** : les bandes vélocité, durée, proba et rafale peuvent tourner chacune sur leur propre longueur. Clique sur le petit **=** à gauche d'une bande et choisis un nombre de pas, de 1 à 32. Des accents sur 5 pas contre 16 notes ne retombent en place qu'au bout de 80 pas. **= motif** raccroche la bande.
+- **Tours** : la bande **TOUR** dit quand un pas joue. **2:4** = au 2e tour sur 4, **1:2** = un tour sur deux, jusqu'au 8e tour sur 8. En lecture, le numéro du tour s'affiche et les pas qui attendent leur tour s'effacent.
+- **FILL** : tiens le bouton, ou la touche **V**, et le motif s'emballe en rafales et en sauts d'octave. Relâche, il reprend exactement où il en serait. Pour composer ton propre Fill, donne à des pas la condition **Pendant le Fill** ; **Sauf Fill** fait l'inverse.
+
+L'export MIDI suit les longueurs et les tours : le clip dure le temps que tout retombe en place, 64 passages au plus. Le Fill, lui, se joue en direct et n'est pas exporté.
+
 ### Muter et Euclide
 
 - **MUTER** fait varier le motif par petites touches : à chaque clic, 1 à 3 pas changent. Une note glisse vers une voisine du motif (octave, quarte, quinte), un accent se déplace, un silence se met à jouer ou un pas se tait, une rafale ou un pas incertain apparaît. Chaque clic part de la variante en cours, on peut donc faire dériver un motif de clic en clic. Ce qui a changé s'affiche à côté du bouton.
@@ -209,7 +221,7 @@ Toutes sont ramenées à l'accord tempéré, c'est-à-dire aux 12 demi-tons du c
 | Nom du motif | Double-clic pour renommer, Entrée ou Échap pour valider |
 | Piano à l'écran | Jouer à la souris (on peut glisser d'une touche à l'autre) |
 | Clavier de l'ordi (AZERTY) | `Q S D F G H J K L M` = touches blanches · `Z E T Y U O P` = touches noires |
-| | `W` / `X` = octave −/+ · `espace` = lecture/arrêt · `1`…`8` = motifs A…H |
+| | `W` / `X` = octave −/+ · `espace` = lecture/arrêt · `V` tenu = Fill · `1`…`8` = motifs A…H |
 
 Les touches sont reconnues par leur position physique. Sur un clavier QWERTY, ce sont donc les mêmes emplacements : `A S D F…` et `W E T Y U…`.
 
@@ -219,6 +231,7 @@ Les octaves suivent la convention française : le Do central (MIDI 60) s'appelle
 
 | Version | Nouveautés |
 |---|---|
+| 1.11 | Polymétrie, pas conditionnels et Fill ; la barre d'outils tient dans une petite fenêtre |
 | 1.10.1 | Tourne dès macOS 12.3 (Monterey) au lieu de macOS 13 |
 | 1.10 | Muter : variantes du motif en un clic, avec retour arrière · Générateur euclidien |
 | 1.9 | 64 nouveaux motifs en 8 styles : 144 en tout |
@@ -257,6 +270,7 @@ L'app est signée « ad hoc », sans notarisation Apple. Au premier lancement d'
 |---|---|
 | `Sequencer.swift` | Moteur de lecture, qui tourne en tâche de fond à haute priorité et s'appuie sur l'horloge précise de la machine (`mach_absolute_time`) : pas, swing, sens, octaves, fins de notes, liaisons, glissandos, chaîne |
 | `Chord.swift` | Mode accord : les 24 ordres et le moteur qui égrène l'accord |
+| `Groove.swift`, `GrooveViews.swift` | Polymétrie, tours et Fill : les règles, communes à la lecture et à l'export, puis les contrôles |
 | `Mutate.swift`, `MutateViews.swift` | Muter et Euclide : la logique, testable seule, puis les boutons et le panneau |
 | `UserPresets.swift` | Motifs perso : format du fichier, import et fusion |
 | `Library.swift`, `LibraryPicker.swift` | Les 144 motifs (une ligne de texte par motif) et la fenêtre de la bibliothèque |

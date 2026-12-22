@@ -79,6 +79,23 @@ struct SectionHeader: View {
     }
 }
 
+/// Bouton à icône : prend moins de place qu'un mot, l'aide dit ce qu'il fait.
+struct IconButton: View {
+    let symbol: String
+    let help: String
+    let action: () -> Void
+    init(symbol: String, help: String, action: @escaping () -> Void) {
+        self.symbol = symbol; self.help = help; self.action = action
+    }
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.system(size: 10, weight: .semibold)).frame(width: 14)
+        }
+        .help(help)
+        .accessibilityLabel(help)
+    }
+}
+
 /// Petit libellé gris à gauche d'un réglage.
 struct Label2: View {
     let text: String
@@ -104,6 +121,7 @@ struct Seg<T: Hashable>: View {
                 let on = o == value
                 Text(label(o))
                     .font(Theme.mono(10, on ? .bold : .regular))
+                    .lineLimit(1).minimumScaleFactor(0.75)
                     .foregroundStyle(on ? Theme.bg : Theme.ink)
                     .frame(maxWidth: .infinity, minHeight: 22)
                     .padding(.horizontal, 4)

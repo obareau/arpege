@@ -6,6 +6,8 @@ import Foundation
 /// Reprend les règles du séquenceur : sens, octaves, swing, gamme, ratchets,
 /// liaisons, glissandos, chaîne. La probabilité n'est pas tirée au sort :
 /// tous les pas allumés sont écrits (on retouche ensuite dans le DAW).
+/// Les bandes de longueurs différentes et les pas conditionnels sont rendus tels
+/// quels : le clip dure le temps que tout retombe en place, 64 passages au plus.
 enum ClipExport {
     static let ppq = 480
 
@@ -35,7 +37,7 @@ enum ClipExport {
         var gen = SystemRandomNumberGenerator()
 
         // 1. Liste des pas joués dans l'ordre (motif, pas, octave)
-        var seq: [(pat: Int, step: Int, oct: Int)] = []
+        var seq: [(pat: Int, step: Int, oct: Int, loop: Bool)] = []
         for p in order {
             let len = max(1, patterns[p].length)
             var pos = s.direction == .backward ? len - 1 : 0, ping = 1, oct = 0, count = 0
@@ -43,45 +45,57 @@ enum ClipExport {
             var guardCount = 0
             while guardCount < 4096 {
                 guardCount += 1
-                seq.append((p, pos, oct))
-                var end = false
+                let at = (p, pos, oct)
+                var end = false, wrap = false
                 switch s.direction {
                 case .forward:
-                    pos += 1; if pos >= len { pos = 0; oct = (oct + 1) % octs; end = oct == 0 }
+                    pos += 1; if pos >= len { wrap = true; pos = 0; oct = (oct + 1) % octs; end = oct == 0 }
                 case .backward:
-                    pos -= 1; if pos < 0 { pos = len - 1; oct = (oct + 1) % octs; end = oct == 0 }
+                    pos -= 1; if pos < 0 { wrap = true; pos = len - 1; oct = (oct + 1) % octs; end = oct == 0 }
                 case .pingpong:
-                    if len == 1 { oct = (oct + 1) % octs; end = oct == 0 }
+                    if len == 1 { wrap = true; oct = (oct + 1) % octs; end = oct == 0 }
                     else {
                         pos += ping
                         if pos >= len { ping = -1; pos = max(0, len - 2) }
-                        else if pos < 0 { ping = 1; pos = min(1, len - 1); oct = (oct + 1) % octs; end = oct == 0 }
+                        else if pos < 0 { wrap = true; ping = 1; pos = min(1, len - 1); oct = (oct + 1) % octs; end = oct == 0 }
                     }
                 case .random:
                     pos = Int.random(in: 0..<len, using: &gen)
-                    if count % len == len - 1 { oct = Int.random(in: 0..<octs, using: &gen); end = true }
+                    if count % len == len - 1 { wrap = true; oct = Int.random(in: 0..<octs, using: &gen); end = true }
                 }
+                seq.append((at.0, at.1, at.2, wrap))
                 count += 1
                 if end { break }
             }
         }
 
+        // Aller-retour sans chaîne : le pas 1 est déjà joué au retour, en direct le
+        // passage suivant enchaîne sur le pas 2. Les répétitions font pareil.
+        let bounce = s.direction == .pingpong && !useChain && seq.count > 1 && patterns[order[0]].length > 1
+        let again = bounce ? Array(seq.dropFirst()) : seq
+
         // Mode accord : on répète le motif jusqu'à faire le tour de l'accord (16 fois au plus).
         let chordMode = s.playMode == .chord
         var engine = ArpEngine()
+        var passes = 1
         if chordMode {
             engine.configure(order: s.chordOrder, octaves: s.octaves, octDir: s.chordOctDir, repeatCount: s.chordRepeat)
             engine.set(chord: chord.isEmpty ? [root] : chord)
             if s.chordGrid != .degrees {
-                let perPass = seq.filter { patterns[$0.pat].steps[$0.step].on }.count
+                let perPass = again.filter { patterns[$0.pat].steps[$0.step].on }.count
                 if perPass > 0 {
                     let L = engine.cycleLength
-                    func gcd(_ a: Int, _ b: Int) -> Int { b == 0 ? a : gcd(b, a % b) }
-                    let passes = min(16, L / gcd(L, perPass))
-                    if passes > 1 { seq = Array(repeating: seq, count: passes).flatMap { $0 } }
+                    passes = min(16, L / Cycle.gcd(L, perPass))
                 }
             }
         }
+        // Polymétrie et conditions : on répète jusqu'à ce que tout retombe en place.
+        for p in Set(order) {
+            let mine = again.filter { $0.pat == p }
+            passes = Cycle.lcm(passes, Cycle.passes(patterns[p], played: mine.count, loops: mine.filter { $0.loop }.count))
+        }
+        passes = min(64, passes)
+        if passes > 1 { seq += Array(repeating: again, count: passes - 1).flatMap { $0 } }
         func chordNotes(_ st: Step, _ octave: Int, peek: Bool) -> [Int] {
             let quant: (Int) -> Int = { n in
                 guard s.scale != Scales.chromaticID, s.tonic >= 0 else { return min(127, max(0, n)) }
@@ -99,15 +113,19 @@ enum ClipExport {
         // 2. Notes
         var notes: [Note] = []
         var t = 0.0
+        var groove = GrooveCounters()
         var tied: Int?            // index dans notes de la note liée encore ouverte
         for (k, e) in seq.enumerated() {
             let dur = k % 2 == 0 ? stepTicks * (1 + sw) : stepTicks * (1 - sw)
-            let step = patterns[e.pat].steps[e.step]
+            let step = patterns[e.pat].resolved(e.step, at: groove.played(e.pat))
+            let allowed = step.cond.allows(loop: groove.loop(e.pat), fill: false)
+            groove.step(e.pat, looped: e.loop)
             let start = Int(t.rounded())
             defer { t += dur }
             guard step.on else { tied = nil; continue }
             let group = chordMode ? chordNotes(step, e.oct, peek: false) : [noteFor(step.note + e.oct * 12)]
-            guard let n = group.first else { tied = nil; continue }
+            // L'accord avance même sur un pas qui se tait, comme en direct.
+            guard allowed, let n = group.first else { tied = nil; continue }
             let next = seq[(k + 1) % seq.count]
             let nextStep = patterns[next.pat].steps[next.step]
             let target = chordMode

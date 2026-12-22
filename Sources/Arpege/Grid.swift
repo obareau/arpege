@@ -9,7 +9,7 @@ struct SequenceGrid: View {
     @Local private var paint: Bool? = nil      // true = poser, false = effacer
     @Local private var lastCell: Int = -1
 
-    static let labelW: CGFloat = 64
+    static let labelW: CGFloat = 84
     private let rows = Pattern.range.count     // 25
 
     var body: some View {
@@ -43,6 +43,17 @@ struct SequenceGrid: View {
                 }
                 .onEnded { _ in paint = nil; lastCell = -1 })
         }
+    }
+
+    /// Pas joués au début du tour en cours : dit où en sont les bandes.
+    private func loopStart(_ p: Pattern) -> Int {
+        guard live.step >= 0, live.step < p.length else { return 0 }
+        let done = store.settings.direction == .backward ? p.length - 1 - live.step : live.step
+        return max(0, live.played - done)
+    }
+
+    private func place(of c: Int, base: Int, length: Int) -> Int {
+        base + (store.settings.direction == .backward ? length - 1 - c : c)
     }
 
     private func draw(_ ctx: GraphicsContext, _ size: CGSize, _ p: Pattern, colW: CGFloat, rowH: CGFloat) {
@@ -101,9 +112,12 @@ struct SequenceGrid: View {
             let r = CGRect(x: x0 + CGFloat(live.step) * colW, y: 0, width: colW, height: size.height)
             ctx.fill(Path(r), with: .color(Theme.ink.opacity(0.06)))
         }
-        // Les pas
+        // Les pas, avec les valeurs que chaque bande leur donne à ce tour-ci
+        let base = here ? loopStart(p) : 0
         for c in 0..<p.length {
-            let s = p.steps[c]
+            let s = p.resolved(c, at: place(of: c, base: base, length: p.length))
+            // En lecture, un pas dont ce n'est pas le tour s'efface.
+            let waiting = here && !s.cond.allows(loop: live.loop, fill: live.fill)
             // La note est dessinée là où elle sonne (ramenée dans la gamme) ;
             // un petit repère reste sur la ligne où elle est écrite.
             let played = store.settings.playMode == .chord ? s.note
@@ -125,7 +139,7 @@ struct SequenceGrid: View {
             let path = Path(roundedRect: cell, cornerRadius: min(4, rowH / 3))
             if s.on {
                 // Opacité = vélocité × probabilité ; un pas incertain a un contour pointillé.
-                let a = (0.4 + 0.6 * Double(s.vel) / 127) * (0.3 + 0.7 * s.prob)
+                let a = (0.4 + 0.6 * Double(s.vel) / 127) * (0.3 + 0.7 * s.prob) * (waiting ? 0.25 : 1)
                 let rt = max(1, min(Step.maxRatchet, s.ratchet))
                 if rt == 1 {
                     ctx.fill(path, with: .color(Theme.accent.opacity(a)))
@@ -139,7 +153,7 @@ struct SequenceGrid: View {
                                  with: .color(Theme.accent.opacity(a)))
                     }
                 }
-                if s.prob < 1 {
+                if s.prob < 1 || s.cond != .always {
                     ctx.stroke(path, with: .color(Theme.accent.opacity(0.8)),
                                style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
                 }
@@ -188,6 +202,7 @@ struct StepLane: View {
     @ObservedObject var store: Store
     @ObservedObject var live: Live
     let title: String
+    let lane: LaneKind
     let value: (Step) -> Double                  // 0 … 1
     let set: (inout Step, Double) -> Void
     /// Valeur discrète (ratchet) : dessinée en petits blocs côte à côte.
@@ -199,17 +214,20 @@ struct StepLane: View {
         GeometryReader { g in
             let p = store.current
             let x0 = SequenceGrid.labelW
-            let colW = (g.size.width - x0) / CGFloat(p.length)
+            // Bande de longueur propre : ses pas gardent la largeur de la grille,
+            // ou se serrent si elle est plus longue que le motif.
+            let own = p.lanes[lane]
+            let count = own > 0 ? own : p.length
+            let colW = (g.size.width - x0) / CGFloat(max(p.length, count))
             Canvas { ctx, size in
-                ctx.draw(Text(Theme.spaced(title)).font(Theme.mono(8, .bold)).foregroundColor(Theme.muted),
-                         at: CGPoint(x: x0 - 6, y: size.height / 2), anchor: .trailing)
                 ctx.fill(Path(CGRect(x: x0, y: 0, width: size.width - x0, height: size.height)),
                          with: .color(Color(hex: 0x101010)))
-                for c in 0..<p.length {
+                let here = live.playing && live.pattern == store.settings.current
+                let head = own > 0 ? live.played % own : live.step
+                for c in 0..<count {
                     let s = p.steps[c]
                     let v = value(s)
-                    let here = live.playing && live.pattern == store.settings.current
-                    let color = s.on ? (c == live.step && here ? Theme.ink : Theme.accent.opacity(0.75))
+                    let color = s.on || own > 0 ? (c == head && here ? Theme.ink : Theme.accent.opacity(0.75))
                                      : Theme.dim.opacity(0.6)
                     if let seg = segments {
                         let n = Int((v * Double(seg - 1)).rounded()) + 1
@@ -231,21 +249,27 @@ struct StepLane: View {
                         ctx.draw(Text(t).font(Theme.mono(8, .bold)).foregroundColor(Theme.ink),
                                  at: CGPoint(x: x0 + CGFloat(c) * colW + colW / 2, y: 7))
                     }
-                    if store.settings.stepLevel(c) > 0 {
+                    if own == 0 && store.settings.stepLevel(c) > 0 {
                         ctx.fill(Path(CGRect(x: x0 + CGFloat(c) * colW, y: 0, width: 1, height: size.height)),
                                  with: .color(Theme.line))
                     }
+                }
+                if own > 0 {   // la barre où la bande reboucle
+                    ctx.fill(Path(CGRect(x: x0 + CGFloat(count) * colW - 2, y: 0, width: 2, height: size.height)),
+                             with: .color(Theme.accent))
                 }
             }
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0).onChanged { v in
                 Focus.clear()
+                guard v.location.x >= x0 else { return }
                 let col = Int((v.location.x - x0) / colW)
-                guard col >= 0, col < p.length else { return }
+                guard col < count else { return }
                 var f = min(1, max(0, 1 - (v.location.y - 2) / (g.size.height - 4)))
                 if let seg = segments { f = (f * Double(seg - 1)).rounded() / Double(seg - 1) }
                 store.setStep(col) { set(&$0, f) }
             })
+            .overlay(alignment: .topLeading) { LaneLabel(store: store, lane: lane, title: title) }
         }
     }
 }

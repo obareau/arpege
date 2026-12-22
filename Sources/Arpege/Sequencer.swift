@@ -10,7 +10,8 @@ import Foundation
 /// - externe : chaque pas tombe sur une impulsion F8 reçue (6 impulsions par
 ///   double-croche…) ; start FA / continue FB / stop FC pilotent la lecture.
 final class Sequencer {
-    struct Tick { let step: Int; let note: Int?; let root: Int; let octave: Int; let pattern: Int; let chainPos: Int }
+    struct Tick { let step: Int; let note: Int?; let root: Int; let octave: Int; let pattern: Int; let chainPos: Int
+        let played: Int; let loop: Int }
 
     private let lock = NSLock()
     private var patterns: [Pattern]
@@ -30,6 +31,9 @@ final class Sequencer {
     private var restart = false
 
     private var pos = 0, pingDir = 1, oct = 0, count = 0
+    private var wrapped = false                 // le dernier pas joué finissait un tour
+    private var groove = GrooveCounters()
+    private var fill = false                    // Fill tenu
     private var nextTime: UInt64 = 0
     private var offs: [(t: UInt64, note: Int, ch: Int)] = []
     /// Notes à venir à l'intérieur d'un pas (ratchets).
@@ -188,6 +192,11 @@ final class Sequencer {
         if stopNow { stop() } else { publishState() }
     }
 
+    /// Fill : tant qu'il est tenu, le motif s'emballe (dès le pas suivant) sans perdre sa place.
+    func setFill(_ on: Bool) {
+        lock.lock(); fill = on; lock.unlock()
+    }
+
     /// Fait entendre une note isolée (édition de la grille à l'arrêt).
     func preview(offset: Int, velocity: Int) {
         lock.lock()
@@ -343,6 +352,7 @@ final class Sequencer {
             pos = s.direction == .backward ? l - 1 : 0
             pingDir = 1; oct = 0; count = 0
             tiedNote = nil
+            groove.reset()
             engine.reset()
             if !external { nextTime = now }
         }
@@ -355,10 +365,17 @@ final class Sequencer {
         let dur = count % 2 == 0 ? base * (1 + sw) : base * (1 - sw)
 
         let idx = pos, playedPattern = active, playedChainPos = chainPos
-        let step = pattern.steps[idx]
+        let played = groove.played(active), loop = groove.loop(active)
+        var step = pattern.resolved(idx, at: played)
+        var lift = 0                             // saut d'octave du Fill
+        if fill && !pattern.hasFillSteps {
+            let f = Fill.apply(step, at: played, dur: dur)
+            step = f.step; lift = f.octave * 12
+        }
         let stepOct = oct
-        // Probabilité : le pas peut se taire à ce passage.
-        let rolled = step.on && (step.prob >= 1 || Double.random(in: 0..<1) < step.prob)
+        // Le pas peut se taire à ce passage : condition de tour, puis probabilité.
+        let rolled = step.on && step.cond.allows(loop: loop, fill: fill)
+            && (step.prob >= 1 || Double.random(in: 0..<1) < step.prob)
         // Mode accord : le pas allumé prend la note suivante de l'accord (même s'il se tait,
         // pour que le rythme et l'ordre restent alignés).
         var group: [Int] = []
@@ -367,12 +384,15 @@ final class Sequencer {
         } else {
             group = [noteFor(step.note + stepOct * 12)]
         }
+        if lift > 0 { group = group.map { $0 + lift <= 127 ? $0 + lift : $0 } }
         let sounds = rolled && !group.isEmpty
         let n = group.first ?? 0
 
         // On avance d'abord : le lien a besoin de connaître le pas suivant
         // (qui peut appartenir au motif suivant de la chaîne).
-        if advance(len) { nextPattern() }
+        let ended = advance(len)
+        groove.step(playedPattern, looped: wrapped)
+        if ended { nextPattern() }
         let nextStep = pattern.steps[min(pos, pattern.length - 1)]
         let target: Int? = chordMode
             ? (nextStep.on ? chordNotes(nextStep, octave: oct, peek: true).first : nil)
@@ -427,7 +447,8 @@ final class Sequencer {
         count += 1
 
         let tick = Tick(step: idx, note: sounded, root: root, octave: stepOct,
-                        pattern: playedPattern, chainPos: playedChainPos)
+                        pattern: playedPattern, chainPos: playedChainPos,
+                        played: played, loop: loop)
         DispatchQueue.main.async { [weak self] in self?.onTick?(tick) }
     }
 
@@ -511,21 +532,22 @@ final class Sequencer {
     /// Avance d'un pas ; vrai à la fin d'un passage complet (toutes octaves jouées).
     private func advance(_ len: Int) -> Bool {
         let octs = max(1, s.octaves)
+        wrapped = false
         switch s.direction {
         case .forward:
             pos += 1
-            if pos >= len { pos = 0; oct = (oct + 1) % octs; return oct == 0 }
+            if pos >= len { wrapped = true; pos = 0; oct = (oct + 1) % octs; return oct == 0 }
         case .backward:
             pos -= 1
-            if pos < 0 { pos = len - 1; oct = (oct + 1) % octs; return oct == 0 }
+            if pos < 0 { wrapped = true; pos = len - 1; oct = (oct + 1) % octs; return oct == 0 }
         case .pingpong:
-            if len == 1 { oct = (oct + 1) % octs; return oct == 0 }
+            if len == 1 { wrapped = true; oct = (oct + 1) % octs; return oct == 0 }
             pos += pingDir
             if pos >= len { pingDir = -1; pos = max(0, len - 2) }
-            else if pos < 0 { pingDir = 1; pos = min(1, len - 1); oct = (oct + 1) % octs; return oct == 0 }
+            else if pos < 0 { wrapped = true; pingDir = 1; pos = min(1, len - 1); oct = (oct + 1) % octs; return oct == 0 }
         case .random:
             pos = Int.random(in: 0..<len)
-            if count % len == len - 1 { oct = Int.random(in: 0..<octs); return true }
+            if count % len == len - 1 { wrapped = true; oct = Int.random(in: 0..<octs); return true }
         }
         return false
     }
@@ -545,6 +567,7 @@ final class Sequencer {
         if chainActive { chainPos = (chainPos + 1) % s.chain.count }
         let next = wantedPattern()
         guard next != active || chainActive else { return }
+        if !chainActive { groove.reset(next) }   // motif choisi à la main : il part de son premier tour
         active = next
         let len = max(1, pattern.length)
         pos = s.direction == .backward ? len - 1 : 0

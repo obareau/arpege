@@ -16,6 +16,9 @@ final class Live: ObservableObject {
     @Published var extBpm: Double?        // tempo de l'horloge MIDI reçue
     @Published var pattern = 0            // motif en cours de lecture
     @Published var chainPos = 0           // place dans la chaîne
+    @Published var played = 0             // pas joués par ce motif (place des bandes)
+    @Published var loop = 0               // tours complets de ce motif
+    @Published var fill = false           // Fill tenu
 }
 
 final class Store: ObservableObject {
@@ -57,6 +60,8 @@ final class Store: ObservableObject {
                 self.settings.current = t.pattern
             }
             live.step = t.step
+            live.played = t.played
+            live.loop = t.loop
             live.sounding = t.note
             live.root = t.root
             live.octave = t.octave
@@ -66,7 +71,7 @@ final class Store: ObservableObject {
             live.playing = playing
             live.held = held
             live.root = root
-            if !playing { live.step = -1; live.sounding = nil }
+            if !playing { live.step = -1; live.sounding = nil; live.played = 0; live.loop = 0 }
         }
         seq.onChord = { [weak live] c in live?.chord = c }
         midi.onMessage = { [weak self] status, d1, d2 in self?.midiIn(status, d1, d2) }
@@ -79,6 +84,10 @@ final class Store: ObservableObject {
         synth.setReverb(set.reverb)
         refreshPorts()
         installKeyboard()
+        // Fenêtre quittée touche enfoncée : le relâchement n'arriverait jamais.
+        NotificationCenter.default.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) {
+            [weak self] _ in self?.setFill(false)
+        }
     }
 
     // MARK: - Gamme (pour l'affichage ; le séquenceur a sa propre copie)
@@ -162,6 +171,7 @@ final class Store: ObservableObject {
     private func installKeyboard() {
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp]) { [weak self] e in
             guard let self else { return e }
+            if e.type == .keyUp && e.keyCode == 9 { self.setFill(false) }     // même parti dans un champ
             if NSApp.keyWindow?.firstResponder is NSText {                // on tape dans un champ
                 if e.type == .keyDown && e.keyCode == 53 { Focus.clear(); return nil }   // Échap
                 return e
@@ -183,6 +193,9 @@ final class Store: ObservableObject {
         case 7:   // X
             if down { kbOctave = min(7, kbOctave + 1) }
             return true
+        case 9:   // V
+            if down && !e.isARepeat { setFill(true) }
+            return true
         default:
             break
         }
@@ -202,7 +215,21 @@ final class Store: ObservableObject {
         return true
     }
 
+    // MARK: - Fill
+
+    func setFill(_ on: Bool) {
+        guard live.fill != on else { return }
+        live.fill = on
+        seq.setFill(on)
+    }
+
     // MARK: - Édition du motif
+
+    /// Longueur d'une bande ; celle du motif (ou 0) la raccroche au motif.
+    func setLane(_ k: LaneKind, _ n: Int) {
+        let v = min(Pattern.maxSteps, max(0, n))
+        current.lanes[k] = v == current.length ? 0 : v
+    }
 
     func setStep(_ i: Int, _ f: (inout Step) -> Void) {
         var p = current
@@ -218,6 +245,7 @@ final class Store: ObservableObject {
         var p = current
         for i in p.steps.indices { p.steps[i] = Step(on: false) }
         p.steps[0].on = true
+        p.lanes = LaneLengths()
         current = p
     }
 
@@ -269,7 +297,11 @@ final class Store: ObservableObject {
         var p = current
         let n = p.length
         let head = Array(p.steps[0..<n])
-        for i in 0..<n { p.steps[i] = head[((i - d) % n + n) % n] }
+        for i in 0..<n {
+            p.steps[i] = head[((i - d) % n + n) % n]
+            // Une bande qui tourne de son côté reste où elle est.
+            for lane in LaneKind.allCases where p.lanes[lane] > 0 { lane.copy(from: head[i], to: &p.steps[i]) }
+        }
         current = p
     }
 

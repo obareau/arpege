@@ -8,29 +8,29 @@ struct ContentView: View {
             TopBar(store: store, live: store.live)
             Rectangle().fill(Theme.line).frame(height: 1)
             HStack(spacing: 0) {
-                VStack(spacing: 10) {
+                VStack(spacing: 8) {
                     PatternBar(store: store, live: store.live)
                     VStack(spacing: 2) {
                         StepNumbers(store: store, live: store.live)
                             .frame(height: 16)
                         SequenceGrid(store: store, live: store.live)
-                            .frame(minHeight: 240)
+                            .frame(minHeight: 170)
                     }
-                    StepLane(store: store, live: store.live, title: "vél",
+                    StepLane(store: store, live: store.live, title: "vél", lane: .vel,
                              value: { Double($0.vel) / 127 },
                              set: { s, f in s.vel = max(1, Int((f * 127).rounded())) })
                         .frame(height: 46)
-                    StepLane(store: store, live: store.live, title: "durée",
+                    StepLane(store: store, live: store.live, title: "durée", lane: .gate,
                              value: { $0.gate },
                              set: { s, f in s.gate = max(0.05, f) })
                         .frame(height: 32)
-                    StepLane(store: store, live: store.live, title: "proba",
+                    StepLane(store: store, live: store.live, title: "proba", lane: .prob,
                              value: { $0.prob },
                              set: { s, f in s.prob = (f * 20).rounded() / 20 },
                              caption: { $0.prob < 1 ? "\(Int(($0.prob * 100).rounded()))%" : nil })
                         .frame(height: 32)
                         .help("Chance que le pas joue à chaque passage (glisser vers le bas pour la baisser)")
-                    StepLane(store: store, live: store.live, title: "rafale",
+                    StepLane(store: store, live: store.live, title: "rafale", lane: .ratchet,
                              value: { Double($0.ratchet - 1) / Double(Step.maxRatchet - 1) },
                              set: { s, f in s.ratchet = 1 + Int((f * Double(Step.maxRatchet - 1)).rounded()) },
                              segments: Step.maxRatchet,
@@ -38,6 +38,8 @@ struct ContentView: View {
                         .frame(height: 32)
                         .help("Ratchet : nombre de notes en rafale dans le pas (1 à 4)")
                     LinkLane(store: store)
+                        .frame(height: 22)
+                    CondLane(store: store, live: store.live)
                         .frame(height: 22)
                     KeyboardHint(store: store, live: store.live)
                     PianoView(store: store, live: store.live)
@@ -63,8 +65,8 @@ struct TopBar: View {
     @Local private var taps: [Date] = []
 
     var body: some View {
-        HStack(spacing: 18) {
-            Logo(playing: live.playing)
+        HStack(spacing: 13) {
+            Logo(playing: live.playing).fixedSize()
 
             Button(action: { store.seq.toggle() }) {
                 ZStack {
@@ -79,6 +81,8 @@ struct TopBar: View {
             }
             .buttonStyle(.plain)
             .help("Lecture / arrêt (barre d'espace)")
+
+            FillButton(store: store, live: live)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(Theme.spaced("tempo")).font(Theme.mono(8, .bold)).foregroundStyle(Theme.muted)
@@ -99,8 +103,8 @@ struct TopBar: View {
                     .frame(height: 28)
                 } else {
                     HStack(spacing: 6) {
-                        DragNumber(value: $store.settings.bpm, range: 30...300)
-                        Button("TAP") { tap() }
+                        DragNumber(value: $store.settings.bpm, range: 30...300).fixedSize()
+                        Button("TAP") { tap() }.fixedSize()
                             .buttonStyle(ArpButtonStyle(compact: true))
                             .help("Taper le tempo")
                     }
@@ -110,22 +114,22 @@ struct TopBar: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(Theme.spaced("division")).font(Theme.mono(8, .bold)).foregroundStyle(Theme.muted)
                 Seg(options: Rate.allCases, value: $store.settings.rate, label: { $0.rawValue })
-                    .frame(width: 250)
+                    .frame(minWidth: 216, maxWidth: 250)
             }
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(Theme.spaced("mesure")).font(Theme.mono(8, .bold)).foregroundStyle(Theme.muted)
-                SignaturePicker(store: store)
+                SignaturePicker(store: store).fixedSize()
             }
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(Theme.spaced("touche")).font(Theme.mono(8, .bold)).foregroundStyle(Theme.muted)
                 Seg(options: KeyMode.allCases, value: $store.settings.mode,
                     label: { $0.label }, help: { $0.help })
-                    .frame(width: 150)
+                    .frame(minWidth: 126, maxWidth: 150)
             }
 
-            Spacer()
+            Spacer(minLength: 0)
             RootDisplay(store: store, live: live)
         }
         .padding(.horizontal, 18)
@@ -225,6 +229,8 @@ struct RootDisplay: View {
                 }
             }
         }
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
         .frame(minWidth: 180, alignment: .trailing)
     }
 }
@@ -265,23 +271,25 @@ struct PatternBar: View {
                 DragNumber(value: Binding(get: { Double(store.current.length) },
                                           set: { store.current.length = Int($0) }),
                            range: 1...Double(Pattern.maxSteps), size: 14)
+                    .fixedSize()
 
-                Spacer()
-                MutateControls(store: store).fixedSize()
+                Spacer(minLength: 0)
+                MutateControls(store: store)
                 EuclidButton(store: store).fixedSize()
                 Group {
                     Button("◀") { store.shift(-1) }.help("Décaler à gauche")
                     Button("▶") { store.shift(1) }.help("Décaler à droite")
                     Button("−1") { store.transpose(-1) }.help("Descendre d'un demi-ton")
                     Button("+1") { store.transpose(1) }.help("Monter d'un demi-ton")
-                    Button("Hasard") { store.randomize() }.help("Motif aléatoire (penta mineure)")
-                    Button("Effacer") { store.clear() }
-                    Button("Copier") { store.copy() }
-                    Button("Coller") { store.paste() }.disabled(store.clipboard == nil)
+                    IconButton(symbol: "shuffle", help: "Hasard : motif aléatoire (penta mineure)") { store.randomize() }
+                    IconButton(symbol: "trash", help: "Effacer le motif") { store.clear() }
+                    IconButton(symbol: "doc.on.doc", help: "Copier le motif") { store.copy() }
+                    IconButton(symbol: "doc.on.clipboard", help: "Coller le motif copié") { store.paste() }.disabled(store.clipboard == nil)
                     Button("↺") { store.resetPattern() }.help("Revenir au motif d'origine")
                 }
                 .buttonStyle(ArpButtonStyle(compact: true))
-                MIDIExportButton(store: store)
+                .fixedSize()
+                MIDIExportButton(store: store).fixedSize()
             }
         }
     }
@@ -295,7 +303,7 @@ struct KeyboardHint: View {
         HStack(spacing: 10) {
             Text(Theme.spaced("clavier"))
                 .font(Theme.mono(8, .bold)).foregroundStyle(Theme.accent)
-            Text("Q S D F G H J K L M = blanches · Z E T Y U O P = noires · W / X = octave (\(NoteName.name(12 * (store.kbOctave + 2)))) · espace = lecture")
+            Text("Q S D F G H J K L M = blanches · Z E T Y U O P = noires · W / X = octave (\(NoteName.name(12 * (store.kbOctave + 2)))) · espace = lecture · V tenu = Fill")
                 .font(Theme.mono(9))
                 .foregroundStyle(Theme.muted)
                 .lineLimit(1)
@@ -464,7 +472,8 @@ struct PatternName: View {
         }
         .font(Theme.mono(13, .bold))
         .foregroundStyle(Theme.ink)
-        .frame(width: 150)
+        .frame(minWidth: 90, idealWidth: 150, maxWidth: 150)
+        .layoutPriority(1)
         .padding(.horizontal, 6)
         .frame(height: 24)
         .background(RoundedRectangle(cornerRadius: 4).fill(Theme.panel))

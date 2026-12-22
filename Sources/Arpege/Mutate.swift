@@ -36,7 +36,7 @@ enum PatternTools {
                 // Un silence peut se mettre à jouer.
                 s.on = true
                 s.note = pal.randomElement(using: &rng) ?? 0
-                s.prob = 1; s.ratchet = 1
+                s.prob = 1; s.ratchet = 1; s.cond = .always
                 changes.append(.hit)
             } else if r < 0.42 {
                 // Une des quatre notes les plus proches : la variante ne saute pas trop loin.
@@ -59,6 +59,14 @@ enum PatternTools {
                 s.gate = s.gate >= 0.6 ? 0.25 : 0.8
                 changes.append(.gate)
             }
+            // Une bande qui a sa propre longueur se modifie à sa place, sinon rien ne s'entendrait.
+            for lane in LaneKind.allCases where p.lanes[lane] > 0 {
+                let mine = s
+                lane.copy(from: p.steps[i], to: &s)
+                if mine != s { lane.copy(from: mine, to: &p.steps[i % p.lanes[lane]]) }
+            }
+            // La boucle a pu écrire dans p.steps[i] : on garde ses bandes, on pose le reste.
+            for lane in LaneKind.allCases where p.lanes[lane] > 0 { lane.copy(from: p.steps[i], to: &s) }
             p.steps[i] = s
         }
         return (p, changes)
