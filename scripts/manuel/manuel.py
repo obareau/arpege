@@ -77,12 +77,12 @@ page("Installer et jouer", h2("Installer") + steps(
     + note("Bon à savoir", "Tout est enregistré automatiquement. En quittant l'app, tu ne perds rien."))
 
 # ───────── L'écran
-marks = [(22, 0), (60, 0), (94, 0), (49, 8.5), (65, 8.5), (52, 13.2), (29, 18.2), (46, 38), (52, 69.5), (52, 83.4), (40, 96), (80.8, 40)]
+marks = [(22, 0), (60, 0), (89, 0), (49, 7), (66, 7), (52, 13), (29, 18.6), (46, 38), (52, 69), (52, 84), (40, 96), (79.6, 40), (79.6, 20)]
 legend = ["<b>Transport</b> : lecture, Fill, tempo, TAP", "<b>Division, mesure, touche</b> : la vitesse des pas, le découpage, Maintien ou Touche",
-          "<b>Affichage</b> : touche jouée et transposition", "<b>Emplacements A à H</b> : tes 8 motifs", "<b>Bibliothèque</b>",
+          "<b>Affichage</b> : touche jouée et transposition", "<b>Emplacements A à H</b> : tes 8 motifs. Voyant allumé : il joue", "<b>Bibliothèque</b>",
           "<b>Chaîne</b> : jouer des motifs à la suite", "<b>Nom et longueur</b> du motif, puis les outils : Muter, Euclide, décaler, transposer, hasard, effacer, copier, coller, origine, export",
-          "<b>Grille</b> : une colonne par pas, une ligne par demi-ton", "<b>Bandes</b> : vélocité, durée, proba, rafale", "<b>Lien et tour</b> : notes liées, glissandos, conditions",
-          "<b>Clavier</b> à l'écran", "<b>Réglages</b> : jeu, gamme, horloge, son, MIDI"]
+          "<b>Touches des pas et grille</b> : une colonne par pas, une ligne par demi-ton", "<b>Bandes</b> : vélocité, durée, proba, rafale", "<b>Lien et tour</b> : notes liées, glissandos, conditions",
+          "<b>Clavier</b> à l'écran", "<b>Réglages</b> : jeu, gamme, horloge, son, MIDI", "<b>Vumètres</b> SON et MIDI, <b>potards</b> swing, volume, réverbe"]
 page("L'écran", h2("L'écran") + '<div class="shot">' + '<img src="ecran-nb.png">'
      + "".join(f'<i style="left:{x}%;top:{y}%">{i+1}</i>' for i, (x, y) in enumerate(marks)) + "</div>"
      + '<ol class="legend">' + "".join(f"<li><i>{i+1}</i><span>{t}</span></li>" for i, t in enumerate(legend)) + "</ol>"
@@ -95,6 +95,7 @@ page("Le motif", h2("Dessiner un motif")
      + table(["Geste", "Effet"], [
          ["Clic dans la grille", "Pose la note. Un second clic sur la même note éteint le pas"],
          ["Glisser dans la grille", "Peint plusieurs pas d'un coup, ou les éteint si tu pars d'une note allumée"],
+         ["Touches des pas", "Au-dessus de la grille. Clic : allume ou éteint le pas, en gardant sa note. Glisser : en change plusieurs"],
          ["Double-clic sur le nom", f"Renomme le motif, {k('Entrée')} ou {k('Échap')} pour valider"],
          [f"pas {k('−')} {k('+')}", "Change la longueur. Tu peux aussi glisser sur le nombre, vers le haut ou le bas"],
          [f"{k('◀')} {k('▶')}", "Décale tout le motif d'un pas"],
@@ -120,7 +121,7 @@ page("Jouer", h2("Jouer et transposer")
          ["<b>Division</b>", "En haut", "Durée d'un pas : 1/4, 1/8, 1/16, 1/32, et les triolets 1/8T et 1/16T"],
          ["<b>Sens</b>", "JEU", "→ avant, ← arrière, ↔ aller-retour, ⁇ hasard"],
          ["<b>Octaves</b>", "JEU", "Répète le motif sur 1 à 4 octaves, une de plus à chaque passage"],
-         ["<b>Swing</b>", "JEU", "Retarde un pas sur deux. À 100 %, le balancement est celui du triolet"],
+         ["<b>Swing</b>", "Potard", "Retarde un pas sur deux. À 100 %, le balancement est celui du triolet"],
          ["<b>Relance</b>", "JEU", "Oui : chaque nouvelle touche repart du pas 1. Non : le motif continue, seule la hauteur change"]])
      + h2("Le clavier de l'ordinateur")
      + '<div class="keys"><div class="r1">' + "".join(f'<kbd class="{"bk" if n else "off"}">{a}<small>{n}</small></kbd>' for a, n in
@@ -159,7 +160,7 @@ page("La bibliothèque", h2("Tes propres motifs")
                                       ["<b>motifs-perso.json</b>", "Tes motifs de bibliothèque"]])
      + "<p>Mettre l'app à jour ne touche pas à ces fichiers. Pour changer de Mac, quitte Arpège et copie le dossier entier.</p>"
      + h2("Le son intégré")
-     + f"<p>{len(D['timbres'])} timbres General MIDI, tirés de la banque fournie avec macOS, avec volume et réverbe :</p><p class=\"box\">" + " · ".join(D["timbres"]) + "</p>"
+     + f"<p>{len(D['timbres'])} timbres General MIDI, tirés de la banque fournie avec macOS, avec volume et réverbe (potards : glisse vers le haut ou le bas, double-clic pour la valeur d'origine). Le vumètre <b>SON</b> montre le niveau du synthé avant le volume, le vumètre <b>MIDI</b> la vélocité des notes envoyées :</p><p class=\"box\">" + " · ".join(D["timbres"]) + "</p>"
      + "<p>Mets <b>synthé</b> sur <b>Muet</b> quand Arpège joue un autre instrument en MIDI.</p>")
 
 # ───────── Polymétrie

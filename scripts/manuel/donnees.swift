@@ -30,6 +30,10 @@ func shot<V: View>(_ view: V, _ w: CGFloat, _ h: CGFloat, _ name: String) {
   try! r.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: out + "/" + name + ".png"))
 }
 let l = store.live
+store.patterns = Presets.patterns; store.settings = Settings()   // pas l'état laissé par la génération précédente
+// Les aiguilles vivent : une capture les prend en plein jeu.
+let beat = Timer(timeInterval: 0.05, repeats: true) { _ in if l.playing { store.synth.meter.hit(-9); store.seq.meter.hit(96) } }
+RunLoop.main.add(beat, forMode: .common)
 store.settings.chain = [0, 0, 1, 4]
 var p = Pattern(name: "Dérive", notes: [0,7,12,3,0,7,10,12,0,7,12,3,0,5,7,10])
 for (i,v) in [122,60,85,50,100].enumerated() { p.steps[i].vel = v }

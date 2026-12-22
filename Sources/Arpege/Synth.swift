@@ -10,6 +10,8 @@ final class Synth {
     private static let bank = URL(fileURLWithPath:
         "/System/Library/Components/CoreAudio.component/Contents/Resources/gs_instruments.dls")
     private(set) var running = false
+    /// Ce que joue le synthé, en crête (dB), avant le réglage de volume.
+    let meter = Meter(floor: -60, fall: 45)
 
     init() {
         engine.attach(sampler)
@@ -18,6 +20,16 @@ final class Synth {
         engine.connect(reverb, to: engine.mainMixerNode, format: nil)
         reverb.loadFactoryPreset(.mediumHall)
         reverb.wetDryMix = 25
+        reverb.installTap(onBus: 0, bufferSize: 1024, format: nil) { [meter] buf, _ in
+            guard let ch = buf.floatChannelData else { return }
+            // Le bloc couvre un dixième de seconde : ses tranches sont datées à la suite.
+            let rate = buf.format.sampleRate, start = Meter.now
+            for r in Meter.slices(Int(buf.frameLength), Int(rate / 40)) {
+                var peak: Float = 0
+                for c in 0..<Int(buf.format.channelCount) { for i in r { peak = max(peak, abs(ch[c][i])) } }
+                if peak > 0.001 { meter.hit(20 * log10(Double(peak)), at: start + Double(r.lowerBound) / rate) }
+            }
+        }
         do {
             try engine.start()
             running = true

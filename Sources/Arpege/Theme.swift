@@ -139,41 +139,6 @@ struct Seg<T: Hashable>: View {
     }
 }
 
-/// Curseur dessiné : piste grise, remplissage orange, valeur à droite.
-struct ArpSlider: View {
-    let label: String
-    @Binding var value: Double
-    var range: ClosedRange<Double> = 0...1
-    var display: (Double) -> String = { String(format: "%.0f%%", $0 * 100) }
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Label2(text: label)
-            GeometryReader { g in
-                let f = (value - range.lowerBound) / (range.upperBound - range.lowerBound)
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Theme.line).frame(height: 4)
-                    Capsule().fill(Theme.accent).frame(width: max(4, g.size.width * f), height: 4)
-                    Circle().fill(Theme.ink)
-                        .frame(width: 12, height: 12)
-                        .offset(x: (g.size.width - 12) * f)
-                }
-                .frame(maxHeight: .infinity)
-                .contentShape(Rectangle())
-                .gesture(DragGesture(minimumDistance: 0).onChanged { v in
-                    let x = min(max(0, v.location.x / g.size.width), 1)
-                    value = range.lowerBound + x * (range.upperBound - range.lowerBound)
-                })
-            }
-            .frame(height: 18)
-            Text(display(value))
-                .font(Theme.mono(10))
-                .foregroundStyle(Theme.ink)
-                .frame(width: 40, alignment: .trailing)
-        }
-    }
-}
-
 /// Nombre qu'on règle en glissant verticalement, ou avec − / +.
 struct DragNumber: View {
     @Binding var value: Double

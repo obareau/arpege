@@ -7,12 +7,12 @@ struct FillButton: View {
 
     var body: some View {
         let own = store.current.hasFillSteps
-        Text("FILL")
-            .font(Theme.mono(11, .bold))
-            .foregroundStyle(live.fill ? Theme.bg : Theme.accent)
-            .frame(width: 46, height: 28)
-            .background(RoundedRectangle(cornerRadius: 4).fill(live.fill ? Theme.accent : Theme.accent.opacity(0.12)))
-            .overlay(RoundedRectangle(cornerRadius: 4).stroke(Theme.accent, lineWidth: 1))
+        KeyCap(lit: live.fill, down: live.fill) {
+            Text("FILL")
+                .font(Theme.mono(11, .bold))
+                .foregroundStyle(live.fill ? Theme.bg : Theme.accent)
+                .frame(width: 46, height: 38)
+        }
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0)
                 .onChanged { _ in Focus.clear(); store.setFill(true) }

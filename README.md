@@ -152,7 +152,7 @@ Sous la grille, une bande par réglage :
   - **lié** ⌒ : la note tient jusqu'au pas suivant, sans être rejouée si c'est la même, et s'enchaîne sans coupure sinon ;
   - **glissando** ⟋ : un glissé vers la note suivante, comme à la harpe, par les notes de la gamme choisie, ou par tous les demi-tons sans gamme.
 
-Au-dessus de la grille, les **numéros de pas** marquent les mesures (en orange) et les temps (en gras). Le pas qui joue s'allume.
+Au-dessus de la grille, une **touche par pas** : claire, le pas joue ; sombre, il se tait. Un clic l'allume ou l'éteint, un glisser en change plusieurs. Elle porte le numéro du pas, en gras sur les temps, avec un voyant orange sur les débuts de mesure. En lecture, la touche du pas joué s'enfonce et s'allume.
 
 ### Enchaîner les motifs
 
@@ -203,6 +203,8 @@ Toutes sont ramenées à l'accord tempéré, c'est-à-dire aux 12 demi-tons du c
 ### Son, MIDI et horloge
 
 - **Son intégré** : 20 timbres General MIDI tirés de la banque fournie avec macOS, avec réverbe et volume.
+- **Deux vumètres à aiguille**, toujours visibles en haut à droite. **SON** mesure le vrai niveau du synthé interne, en crête, avant le réglage de volume. **MIDI** montre la vélocité de chaque note envoyée : il bouge aussi quand le synthé est muet.
+- **Trois potards** : swing, volume, réverbe. On tourne en glissant vers le haut ou le bas ; un double-clic remet la valeur d'origine.
 - **MIDI** :
   - l'app crée un **port virtuel « Arpège »**, visible comme entrée dans Logic, MainStage, Ableton, VCV Rack… ;
   - elle peut aussi sortir directement vers un appareil ;
@@ -217,6 +219,9 @@ Toutes sont ramenées à l'accord tempéré, c'est-à-dire aux 12 demi-tons du c
 | Où | Quoi |
 |---|---|
 | Grille | Un clic pose la note, un second clic sur la même note éteint le pas, un glisser remplit plusieurs pas |
+| Touches des pas | Un clic allume ou éteint le pas, un glisser en change plusieurs. La note écrite est gardée |
+| Potards SWING / VOLUME / RÉVERBE | Glisser vers le haut ou le bas, double-clic pour la valeur d'origine |
+| Emplacements A à H | Chaque touche montre les vraies notes du motif. Voyant allumé : il joue ; voyant qui clignote : il attend la fin du motif en cours |
 | Bandes VÉL / DURÉE / PROBA / RAFALE | Cliquer ou glisser pour régler chaque pas. Un pas incertain a un contour pointillé sur la grille, et un ratchet découpe sa cellule en autant de frappes |
 | Panneau JEU, mode Accord | Ordre, grille (Rythme, Décalé, Degrés), côté des octaves, répétition |
 | Piano, mode accord + maintien | Un clic ajoute ou retire une note de l'accord ; « Vider l'accord » repart de zéro |
@@ -239,6 +244,7 @@ Les octaves suivent la convention française : le Do central (MIDI 60) s'appelle
 
 | Version | Nouveautés |
 |---|---|
+| 1.13 | La machine dessinée : une touche lumineuse par pas, emplacements avec le dessin du motif, faders, potards, vumètres qui suivent le vrai son et les vraies notes, clavier en relief |
 | 1.12 | La bibliothèque double : 16 motifs par style, 304 en tout |
 | 1.11 | Polymétrie, pas conditionnels et Fill, avec 8 motifs polymétriques (152 en tout) ; la barre d'outils tient dans une petite fenêtre |
 | 1.10.1 | Tourne dès macOS 12.3 (Monterey) au lieu de macOS 13 |
@@ -288,6 +294,7 @@ L'app est signée « ad hoc », sans notarisation Apple. Pour le premier lanceme
 | `ClipExport.swift` | Rendu d'un motif ou de la chaîne en fichier MIDI standard (format 0, 480 tics par noire) |
 | `MIDI.swift` | CoreMIDI : entrée, port virtuel, sortie vers un appareil |
 | `Synth.swift` | Son intégré : AVAudioUnitSampler, banque General MIDI du système (`gs_instruments.dls`), réverbe |
+| `Machine.swift`, `Meter.swift` | Les pièces dessinées (touches, potards, vumètres, écran, mémoires) et le calcul des aiguilles |
 | `Store.swift` | Motifs, réglages, sauvegarde JSON, clavier de l'ordinateur |
 | `Grid.swift` | Grille, bandes de réglage par pas, piano, dessinés avec `Canvas` |
 | `ContentView.swift`, `Theme.swift` | Interface et charte (noir, orange `#F97316`, Menlo) |

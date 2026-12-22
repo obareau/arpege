@@ -11,10 +11,10 @@ struct ContentView: View {
                 VStack(spacing: 8) {
                     PatternBar(store: store, live: store.live)
                     VStack(spacing: 2) {
-                        StepNumbers(store: store, live: store.live)
-                            .frame(height: 16)
+                        StepKeys(store: store, live: store.live)
+                            .frame(height: 32)
                         SequenceGrid(store: store, live: store.live)
-                            .frame(minHeight: 170)
+                            .frame(minHeight: 160)
                     }
                     StepLane(store: store, live: store.live, title: "vél", lane: .vel,
                              value: { Double($0.vel) / 127 },
@@ -47,8 +47,11 @@ struct ContentView: View {
                 }
                 .padding(14)
                 Rectangle().fill(Theme.line).frame(width: 1)
-                SidePanel(store: store)
-                    .frame(width: 270)
+                VStack(spacing: 0) {
+                    MasterSection(store: store)
+                    SidePanel(store: store)
+                }
+                .frame(width: 270)
             }
         }
         .background(Theme.bg)
@@ -66,20 +69,16 @@ struct TopBar: View {
 
     var body: some View {
         HStack(spacing: 13) {
-            Logo(playing: live.playing).fixedSize()
+            Logo(store: store, live: live).fixedSize()
 
             Button(action: { store.seq.toggle() }) {
-                ZStack {
-                    Circle().fill(live.playing ? Theme.accent : Theme.panel)
-                    Circle().stroke(Theme.accent, lineWidth: 1.5)
-                    Image(systemName: live.playing ? "stop.fill" : "play.fill")
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(live.playing ? Theme.bg : Theme.accent)
-                        .offset(x: live.playing ? 0 : 1.5)
-                }
-                .frame(width: 42, height: 42)
+                Image(systemName: live.playing ? "stop.fill" : "play.fill")
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(live.playing ? Theme.bg : Theme.accent)
+                    .frame(width: 50, height: 38)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(KeyCapStyle(lit: live.playing))
+            .accessibilityLabel(live.playing ? "Arrêt" : "Lecture")
             .help("Lecture / arrêt (barre d'espace)")
 
             FillButton(store: store, live: live)
@@ -114,7 +113,7 @@ struct TopBar: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(Theme.spaced("division")).font(Theme.mono(8, .bold)).foregroundStyle(Theme.muted)
                 Seg(options: Rate.allCases, value: $store.settings.rate, label: { $0.rawValue })
-                    .frame(minWidth: 216, maxWidth: 250)
+                    .frame(minWidth: 204, maxWidth: 250)
             }
 
             VStack(alignment: .leading, spacing: 2) {
@@ -130,11 +129,11 @@ struct TopBar: View {
             }
 
             Spacer(minLength: 0)
-            RootDisplay(store: store, live: live)
+            Screen { RootDisplay(store: store, live: live).frame(height: 36) }.frame(minWidth: 208)
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 12)
-        .background(Color(hex: 0x0E0E0E))
+        .background(LinearGradient(colors: [Color(hex: 0x1B1816), Color(hex: 0x100F0E)], startPoint: .top, endPoint: .bottom))
     }
 
     private func tap() {
@@ -147,20 +146,18 @@ struct TopBar: View {
     }
 }
 
-/// « A R P È G E » avec une balise qui pulse en lecture.
+/// « A R P È G E » et sa lampe, qui s'allume à chaque temps, au vrai tempo.
 struct Logo: View {
-    let playing: Bool
-    @Local private var pulse = false
-
+    @ObservedObject var store: Store
+    @ObservedObject var live: Live
     var body: some View {
+        let lit = live.playing && live.step >= 0 && store.settings.stepLevel(live.step) > 0
         HStack(spacing: 8) {
             Circle()
                 .fill(Theme.accent)
                 .frame(width: 9, height: 9)
-                .shadow(color: Theme.accent, radius: playing ? (pulse ? 8 : 2) : 0)
-                .opacity(playing ? (pulse ? 1 : 0.5) : 0.3)
-                .animation(playing ? .easeInOut(duration: 0.5).repeatForever() : .default, value: pulse)
-                .onAppear { pulse = true }
+                .opacity(lit ? 1 : 0.3)
+                .background { if lit { Glow().frame(width: 26, height: 26) } }
             HStack(spacing: 0) {
                 Text("A R P ").foregroundStyle(Theme.ink)
                 Text("È").foregroundStyle(Theme.accent)
@@ -176,6 +173,11 @@ struct RootDisplay: View {
     @ObservedObject var store: Store
     @ObservedObject var live: Live
 
+    private var scaleName: String {
+        (store.settings.tonic < 0 ? NoteName.short(live.root) : NoteName.names[store.settings.tonic])
+            + " " + (Scales.scale(store.settings.scale).name.components(separatedBy: " · ").first ?? "")
+    }
+
     var body: some View {
         let t = live.root - store.settings.refNote
         let chordMode = store.settings.playMode == .chord
@@ -185,16 +187,15 @@ struct RootDisplay: View {
                     Text(Theme.spaced("accord")).font(Theme.mono(8, .bold)).foregroundStyle(Theme.muted)
                     Text(live.chord.isEmpty ? "—"
                          : Array(Set(live.chord)).sorted().map { NoteName.short($0) }.joined(separator: " "))
-                        .font(Theme.mono(live.chord.count > 4 ? 13 : 18, .bold))
+                        .font(Theme.mono(live.chord.count > 4 ? 12 : 15, .bold))
                         .foregroundStyle(live.chord.isEmpty ? Theme.dim : Theme.accent)
-                        .lineLimit(1)
-                        .frame(maxWidth: 260, alignment: .trailing)
                 }
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text(Theme.spaced("ordre")).font(Theme.mono(8, .bold)).foregroundStyle(Theme.muted)
-                    Text(store.settings.chordOrder.label)
-                        .font(Theme.mono(12, .bold)).foregroundStyle(Theme.ink).lineLimit(1)
+                .layoutPriority(1)
+                VStack(alignment: .trailing, spacing: 4) {
+                    Text(store.settings.chordOrder.label).foregroundStyle(Theme.ink)
+                    if store.scaleOn { Text(scaleName).foregroundStyle(Theme.accent) }
                 }
+                .font(Theme.mono(11, .bold))
             } else {
             VStack(alignment: .trailing, spacing: 2) {
                 Text(Theme.spaced("touche")).font(Theme.mono(8, .bold)).foregroundStyle(Theme.muted)
@@ -209,11 +210,10 @@ struct RootDisplay: View {
                     .foregroundStyle(Theme.ink)
             }
             }
-            if store.scaleOn {
+            if store.scaleOn && !chordMode {
                 VStack(alignment: .trailing, spacing: 2) {
                     Text(Theme.spaced("gamme")).font(Theme.mono(8, .bold)).foregroundStyle(Theme.muted)
-                    Text((store.settings.tonic < 0 ? NoteName.short(live.root) : NoteName.names[store.settings.tonic])
-                         + " " + (Scales.scale(store.settings.scale).name.components(separatedBy: " · ").first ?? ""))
+                    Text(scaleName)
                         .font(Theme.mono(13, .bold))
                         .foregroundStyle(Theme.accent)
                         .lineLimit(1)
@@ -245,23 +245,10 @@ struct PatternBar: View {
         VStack(spacing: 8) {
             HStack(spacing: 6) {
                 ForEach(0..<store.patterns.count, id: \.self) { i in
-                    let on = i == store.settings.current
-                    let playingHere = live.playing && live.pattern == i
-                    let waiting = live.playing && on && !playingHere
-                    Button(action: { store.settings.current = i }) {
-                        HStack(spacing: 6) {
-                            if playingHere { Text("▶").font(Theme.mono(8)).foregroundStyle(Theme.accent) }
-                            Text(String(UnicodeScalar(65 + i)!)).font(Theme.mono(11, .bold))
-                            Text(store.patterns[i].name).font(Theme.mono(10)).lineLimit(1)
-                            if waiting { Text("…").font(Theme.mono(10, .bold)).foregroundStyle(Theme.accent) }
-                        }
-                    }
-                    .buttonStyle(ArpButtonStyle(active: on, compact: true))
-                    .help(waiting ? "En attente : prendra le relais à la fin du motif en cours"
-                                  : "Motif \(String(UnicodeScalar(65 + i)!)) — touches 1 à 8 de la rangée des chiffres")
+                    MemoryPad(live: live, letter: String(UnicodeScalar(65 + i)!), pattern: store.patterns[i], index: i,
+                              on: i == store.settings.current) { store.settings.current = i }
                 }
-                Spacer()
-                LibraryPicker(store: store)
+                LibraryPicker(store: store).fixedSize()
             }
             ChainBar(store: store, live: live)
             HStack(spacing: 8) {
@@ -343,7 +330,6 @@ struct SidePanel: View {
                                                     label: { $0.rawValue }, help: { $0.label }) }
                 HStack { Label2(text: "octaves"); Seg(options: [1, 2, 3, 4], value: $store.settings.octaves,
                                                        label: { "\($0)" }) }
-                ArpSlider(label: "swing", value: $store.settings.swing)
                 HStack {
                     Label2(text: "relance")
                     Seg(options: [true, false], value: $store.settings.retrig,
@@ -392,8 +378,6 @@ struct SidePanel: View {
                             items: Presets.programs.map { p in (p.1, { store.settings.program = p.0 }) },
                             selected: Presets.programs.first { $0.0 == store.settings.program }?.1)
                 }
-                ArpSlider(label: "volume", value: $store.settings.volume)
-                ArpSlider(label: "réverbe", value: $store.settings.reverb)
 
                 SectionHeader(title: "midi")
                 HStack {
@@ -561,7 +545,7 @@ struct ChainBar: View {
                                 Text("›").font(Theme.mono(12, .bold)).foregroundStyle(Theme.muted)
                             }
                             ChainSlot(index: k, letter: letter(i),
-                                      name: store.patterns[min(i, store.patterns.count - 1)].name,
+                                      pattern: store.patterns[min(i, store.patterns.count - 1)],
                                       playing: on && live.playing && live.chainPos == k,
                                       dimmed: !on,
                                       remove: { store.chainRemove(at: k) })
@@ -604,7 +588,7 @@ struct ChainBar: View {
 struct ChainSlot: View {
     let index: Int
     let letter: String
-    let name: String
+    let pattern: Pattern
     let playing: Bool
     let dimmed: Bool
     let remove: () -> Void
@@ -618,10 +602,8 @@ struct ChainSlot: View {
                     .foregroundStyle(playing ? Theme.bg.opacity(0.7) : Theme.muted)
                 Text(hover ? "×" : letter)
                     .font(Theme.mono(15, .bold))
-                Text(name)
-                    .font(Theme.mono(8))
-                    .lineLimit(1)
-                    .foregroundStyle(playing ? Theme.bg.opacity(0.8) : Theme.muted)
+                MiniRoll(pattern: pattern, color: playing ? Theme.bg : dimmed ? Theme.dim : Theme.accent.opacity(0.8)).equatable()
+                    .frame(width: 42, height: 12)
             }
             .frame(width: 54, height: 46)
             .foregroundStyle(playing ? Theme.bg : (dimmed ? Theme.muted : Theme.ink))
@@ -632,7 +614,7 @@ struct ChainSlot: View {
         }
         .buttonStyle(.plain)
         .onHover { hover = $0 }
-        .help("Place \(index + 1) : motif \(letter). Clic pour le retirer de la chaîne")
+        .help("Place \(index + 1) : motif \(letter), \(pattern.name). Clic pour le retirer de la chaîne")
     }
 }
 

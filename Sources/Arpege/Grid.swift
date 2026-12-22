@@ -18,8 +18,10 @@ struct SequenceGrid: View {
             let gridW = g.size.width - Self.labelW
             let colW = gridW / CGFloat(p.length)
             let rowH = g.size.height / CGFloat(rows)
-            Canvas { ctx, size in
-                draw(ctx, size, p, colW: colW, rowH: rowH)
+            ZStack {
+                // Le fond ne change que si la touche, la gamme ou la longueur changent.
+                GridBack(store: store, length: p.length, root: live.root, chord: live.chord, settings: store.settings).equatable()
+                Canvas { ctx, size in draw(ctx, size, p, colW: colW, rowH: rowH) }
             }
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0)
@@ -59,54 +61,6 @@ struct SequenceGrid: View {
     private func draw(_ ctx: GraphicsContext, _ size: CGSize, _ p: Pattern, colW: CGFloat, rowH: CGFloat) {
         let x0 = Self.labelW
         let root = live.root
-        // Lignes : fond selon touche noire / blanche, ligne 0 = la touche jouée.
-        for r in 0..<rows {
-            let off = Pattern.range.upperBound - r
-            let y = CGFloat(r) * rowH
-            let rect = CGRect(x: x0, y: y, width: size.width - x0, height: rowH)
-            let note = root + off
-            let chordMode = store.settings.playMode == .chord
-            let ok = chordMode ? true : store.inScale(note, root: root)
-            var fill = NoteName.isBlack(note) ? Color(hex: 0x0D0D0D) : Color(hex: 0x151515)
-            if store.scaleOn && !chordMode { fill = ok ? Color(hex: 0x181818) : Color(hex: 0x070707) }
-            if off == 0 { fill = Theme.accent.opacity(ok ? 0.10 : 0.05) }
-            ctx.fill(Path(rect), with: .color(fill))
-            if off % 12 == 0 {
-                ctx.fill(Path(CGRect(x: x0, y: y + rowH - 1, width: size.width - x0, height: 1)),
-                         with: .color(off == 0 ? Theme.accent.opacity(0.35) : Theme.dim.opacity(0.6)))
-            }
-            // Étiquette : décalage + nom de la note réellement jouée
-            var label = off == 0 ? "● \(NoteName.short(note))"
-                : String(format: "%+d %@", off, NoteName.short(note))
-            if chordMode {
-                switch store.settings.chordGrid {
-                case .degrees:
-                    // Ligne k = k-ième note de l'accord, puis l'octave au-dessus / au-dessous.
-                    let c = live.chord.isEmpty ? [root] : live.chord
-                    let n = Set(c).count
-                    let idx = ((off % n) + n) % n
-                    let o = Int(floor(Double(off) / Double(n)))
-                    let name = ArpEngine.degree(off, chord: c).map { NoteName.short($0) } ?? ""
-                    label = "\(idx + 1)" + (o == 0 ? "" : (o > 0 ? "↑\(o)" : "↓\(-o)")) + " " + name
-                case .interval:
-                    label = off == 0 ? "● accord" : String(format: "%+d", off)
-                case .rhythm:
-                    label = off == 0 ? "● rythme" : ""
-                }
-            }
-            ctx.draw(Text(label)
-                        .font(Theme.mono(min(10, rowH * 0.75), off == 0 ? .bold : .regular))
-                        .foregroundColor(!ok ? Theme.dim
-                                         : (off == 0 ? Theme.accent : (off % 12 == 0 ? Theme.ink : Theme.muted))),
-                     at: CGPoint(x: x0 - 6, y: y + rowH / 2), anchor: .trailing)
-        }
-        // Colonnes : séparations, temps forts tous les 4 pas, tête de lecture.
-        for c in 0...p.length {
-            let x = x0 + CGFloat(c) * colW
-            let level = c == p.length ? 2 : store.settings.stepLevel(c)
-            ctx.fill(Path(CGRect(x: x, y: 0, width: level == 2 ? 2 : 1, height: size.height)),
-                     with: .color(level == 2 ? Theme.muted.opacity(0.8) : (level == 1 ? Theme.dim : Theme.line.opacity(0.7))))
-        }
         let here = live.playing && live.pattern == store.settings.current   // ce motif joue-t-il ?
         if here && live.step >= 0 && live.step < p.length {
             let r = CGRect(x: x0 + CGFloat(live.step) * colW, y: 0, width: colW, height: size.height)
@@ -197,6 +151,86 @@ struct SequenceGrid: View {
     }
 }
 
+/// Les plots, les noms de notes et les temps : dessinés une fois, pas à chaque pas joué.
+private struct GridBack: View, Equatable {
+    let store: Store
+    let length: Int
+    let root: Int
+    let chord: [Int]
+    let settings: Settings
+    private let rows = Pattern.range.count
+
+    static func == (a: GridBack, b: GridBack) -> Bool {
+        a.length == b.length && a.root == b.root && a.chord == b.chord && a.settings == b.settings
+    }
+
+    var body: some View {
+        Canvas { ctx, size in
+            let x0 = SequenceGrid.labelW
+            draw(ctx, size, x0: x0, colW: (size.width - x0) / CGFloat(length), rowH: size.height / CGFloat(rows))
+        }
+    }
+
+    private func draw(_ ctx: GraphicsContext, _ size: CGSize, x0: CGFloat, colW: CGFloat, rowH: CGFloat) {
+        // Lignes : fond selon touche noire / blanche, ligne 0 = la touche jouée.
+        for r in 0..<rows {
+            let off = Pattern.range.upperBound - r
+            let y = CGFloat(r) * rowH
+            let rect = CGRect(x: x0, y: y, width: size.width - x0, height: rowH)
+            let note = root + off
+            let chordMode = settings.playMode == .chord
+            let ok = chordMode ? true : store.inScale(note, root: root)
+            var fill = NoteName.isBlack(note) ? Color(hex: 0x121110) : Color(hex: 0x1E1C1B)
+            if store.scaleOn && !chordMode { fill = ok ? Color(hex: 0x211F1D) : Color(hex: 0x0D0D0D) }
+            if off == 0 { fill = Theme.accent.opacity(ok ? 0.10 : 0.05) }
+            // Une rangée de plots en caoutchouc, un par pas.
+            if rowH > 6 && colW > 8 {
+                var pads = Path()
+                for c in 0..<length {
+                    pads.addRoundedRect(in: CGRect(x: x0 + CGFloat(c) * colW + 1.5, y: y + 0.75, width: colW - 3, height: rowH - 1.5),
+                                        cornerSize: CGSize(width: 3, height: 3))
+                }
+                ctx.fill(pads, with: .color(fill))
+            } else { ctx.fill(Path(rect), with: .color(fill)) }
+            if off % 12 == 0 {
+                ctx.fill(Path(CGRect(x: x0, y: y + rowH - 1, width: size.width - x0, height: 1)),
+                         with: .color(off == 0 ? Theme.accent.opacity(0.35) : Theme.dim.opacity(0.6)))
+            }
+            // Étiquette : décalage + nom de la note réellement jouée
+            var label = off == 0 ? "● \(NoteName.short(note))"
+                : String(format: "%+d %@", off, NoteName.short(note))
+            if chordMode {
+                switch settings.chordGrid {
+                case .degrees:
+                    // Ligne k = k-ième note de l'accord, puis l'octave au-dessus / au-dessous.
+                    let c = chord.isEmpty ? [root] : chord
+                    let n = Set(c).count
+                    let idx = ((off % n) + n) % n
+                    let o = Int(floor(Double(off) / Double(n)))
+                    let name = ArpEngine.degree(off, chord: c).map { NoteName.short($0) } ?? ""
+                    label = "\(idx + 1)" + (o == 0 ? "" : (o > 0 ? "↑\(o)" : "↓\(-o)")) + " " + name
+                case .interval:
+                    label = off == 0 ? "● accord" : String(format: "%+d", off)
+                case .rhythm:
+                    label = off == 0 ? "● rythme" : ""
+                }
+            }
+            ctx.draw(Text(label)
+                        .font(Theme.mono(min(10, rowH * 0.75), off == 0 ? .bold : .regular))
+                        .foregroundColor(!ok ? Theme.dim
+                                         : (off == 0 ? Theme.accent : (off % 12 == 0 ? Theme.ink : Theme.muted))),
+                     at: CGPoint(x: x0 - 6, y: y + rowH / 2), anchor: .trailing)
+        }
+        // Colonnes : séparations, temps forts tous les 4 pas, tête de lecture.
+        for c in 0...length {
+            let x = x0 + CGFloat(c) * colW
+            let level = c == length ? 2 : settings.stepLevel(c)
+            ctx.fill(Path(CGRect(x: x, y: 0, width: level == 2 ? 2 : 1, height: size.height)),
+                     with: .color(level == 2 ? Theme.muted.opacity(0.8) : (level == 1 ? Theme.dim : Theme.line.opacity(0.7))))
+        }
+    }
+}
+
 /// Bande de réglage par pas (vélocité ou durée), alignée sur la grille.
 struct StepLane: View {
     @ObservedObject var store: Store
@@ -229,25 +263,35 @@ struct StepLane: View {
                     let v = value(s)
                     let color = s.on || own > 0 ? (c == head && here ? Theme.ink : Theme.accent.opacity(0.75))
                                      : Theme.dim.opacity(0.6)
+                    let mid = x0 + (CGFloat(c) + 0.5) * colW
+                    var top = size.height
                     if let seg = segments {
+                        // Une colonne de diodes : autant d'allumées que de frappes.
                         let n = Int((v * Double(seg - 1)).rounded()) + 1
-                        let w = min(10, (colW - 6) / CGFloat(seg) - 2)
-                        let total = CGFloat(n) * (w + 2) - 2
-                        let left = x0 + CGFloat(c) * colW + (colW - total) / 2
-                        let h = (size.height - 8) * (0.35 + 0.65 * CGFloat(n - 1) / CGFloat(max(1, seg - 1)))
-                        for i in 0..<n {
-                            let r = CGRect(x: left + CGFloat(i) * (w + 2), y: size.height - 4 - h, width: w, height: h)
-                            ctx.fill(Path(roundedRect: r, cornerRadius: 1.5), with: .color(color))
+                        let pitch = (size.height - 6) / CGFloat(seg), w = min(18, colW - 6)
+                        for i in 0..<seg {
+                            let r = CGRect(x: mid - w / 2, y: size.height - 3 - CGFloat(i + 1) * pitch + 1, width: w, height: pitch - 2)
+                            ctx.fill(Path(roundedRect: r, cornerRadius: 1.5), with: .color(i < n ? color : Theme.line.opacity(0.7)))
                         }
                     } else {
-                        let h = max(2, (size.height - 4) * v)
-                        let r = CGRect(x: x0 + CGFloat(c) * colW + 3, y: size.height - 2 - h,
-                                       width: max(2, colW - 6), height: h)
-                        ctx.fill(Path(roundedRect: r, cornerRadius: 2), with: .color(color))
+                        // Un petit fader : la fente, ce qui est sous le bouton, le bouton.
+                        let y = min(size.height - 5, max(5, 2 + (size.height - 4) * (1 - v)))
+                        top = y
+                        ctx.fill(Path(roundedRect: CGRect(x: mid - 2, y: 2, width: 4, height: size.height - 4), cornerRadius: 2), with: .color(.black))
+                        ctx.fill(Path(roundedRect: CGRect(x: mid - 2, y: y, width: 4, height: size.height - 2 - y), cornerRadius: 2), with: .color(color))
+                        let w = max(4, min(30, colW - 6)), now = c == head && here, lit = s.on || own > 0
+                        let cap = CGRect(x: mid - w / 2, y: y - 4, width: w, height: 8)
+                        ctx.fill(Path(roundedRect: cap.offsetBy(dx: 0, dy: 2), cornerRadius: 2), with: .color(.black.opacity(0.6)))
+                        ctx.fill(Path(roundedRect: cap, cornerRadius: 2), with: .color(now ? Theme.accent : lit ? Mat.paper : Color(hex: 0x55504B)))
+                        ctx.fill(Path(CGRect(x: cap.minX + 2, y: y - 0.5, width: w - 4, height: 1)), with: .color(Theme.bg.opacity(0.7)))
                     }
                     if let t = caption?(s), colW > 26 {
+                        // À côté du bouton s'il y a la place, sinon là où il n'est pas.
+                        let beside = colW > 66
                         ctx.draw(Text(t).font(Theme.mono(8, .bold)).foregroundColor(Theme.ink),
-                                 at: CGPoint(x: x0 + CGFloat(c) * colW + colW / 2, y: 7))
+                                 at: beside ? CGPoint(x: mid + 18, y: segments == nil ? min(size.height - 6, max(6, top)) : size.height / 2)
+                                            : CGPoint(x: segments == nil ? mid : mid + 10, y: top < size.height / 2 ? size.height - 6 : 6),
+                                 anchor: beside ? .leading : .center)
                     }
                     if own == 0 && store.settings.stepLevel(c) > 0 {
                         ctx.fill(Path(CGRect(x: x0 + CGFloat(c) * colW, y: 0, width: 1, height: size.height)),
@@ -330,42 +374,51 @@ struct PianoView: View {
     private func draw(_ ctx: GraphicsContext, _ size: CGSize, whites: [Int], ww: CGFloat) {
         let held = Set(live.held).union(live.chord)
         let kb0 = 12 * (store.kbOctave + 2)
+        func tonic(_ n: Int, _ ok: Bool) -> Bool { store.scaleOn && ok && ((n - store.tonic(for: live.root)) % 12 + 12) % 12 == 0 }
+        ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.black))
         for (i, n) in whites.enumerated() {
-            let r = CGRect(x: CGFloat(i) * ww + 1, y: 0, width: ww - 2, height: size.height)
-            let path = Path(roundedRect: r, cornerRadius: 3)
+            // Une touche tenue ou qui sonne s'enfonce : on ne voit plus sa tranche.
+            let sounds = n == live.sounding, down = held.contains(n) || sounds
+            let r = CGRect(x: CGFloat(i) * ww + 0.75, y: 0, width: ww - 1.5, height: size.height - 1)
             let ok = store.inScale(n, root: live.root)
-            ctx.fill(path, with: .color(held.contains(n) ? Theme.accent
-                                        : (n == live.root ? Theme.accent.opacity(0.35)
-                                           : (ok ? Color(hex: 0xE6E6E6) : Color(hex: 0x8A8A8A)))))
-            if store.scaleOn && ok && ((n - store.tonic(for: live.root)) % 12 + 12) % 12 == 0 {
-                ctx.fill(Path(CGRect(x: r.minX + 3, y: 3, width: r.width - 6, height: 3)), with: .color(Theme.accent))
+            let face = held.contains(n) ? Theme.accent : n == live.root ? Color(hex: 0xF3B58A) : ok ? Color(hex: 0xECE8E1) : Color(hex: 0x8E8A84)
+            ctx.fill(Path(roundedRect: r, cornerRadius: 3), with: .color(Color(hex: 0x6F6A63)))
+            let top = Path(roundedRect: CGRect(x: r.minX, y: 0, width: r.width, height: r.height - (down ? 1 : 5)), cornerRadius: 3)
+            ctx.fill(top, with: .color(face))
+            ctx.fill(top, with: .linearGradient(Gradient(colors: [.black.opacity(down ? 0.38 : 0.22), .clear]),
+                                                startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height * (down ? 0.5 : 0.22))))
+            if tonic(n, ok) {
+                ctx.fill(Path(CGRect(x: r.minX + 3, y: size.height * 0.64, width: r.width - 6, height: 3)), with: .color(Theme.accent))
             }
-            if n == live.sounding { ctx.stroke(path, with: .color(Theme.ink), lineWidth: 3) }
+            if sounds { ctx.stroke(top, with: .color(Theme.accent), lineWidth: 3) }
             if n >= kb0 && n < kb0 + 17 {
-                ctx.fill(Path(CGRect(x: r.minX + 2, y: size.height - 3, width: r.width - 4, height: 3)),
-                         with: .color(Theme.dim))
+                ctx.fill(Path(CGRect(x: r.minX + 3, y: size.height - 10, width: r.width - 6, height: 2)), with: .color(.black.opacity(0.35)))
             }
             if n % 12 == 0 {
-                ctx.draw(Text(NoteName.name(n)).font(Theme.mono(8, .bold)).foregroundColor(Color(hex: 0x555555)),
-                         at: CGPoint(x: r.midX, y: size.height - 12))
+                ctx.draw(Text(NoteName.name(n)).font(Theme.mono(8, .bold)).foregroundColor(Color(hex: 0x4A4640)),
+                         at: CGPoint(x: r.midX, y: size.height - 17))
             }
             if n == store.settings.refNote {
-                ctx.fill(Path(ellipseIn: CGRect(x: r.midX - 3, y: size.height - 26, width: 6, height: 6)),
-                         with: .color(Theme.accent))
+                ctx.fill(Path(ellipseIn: CGRect(x: r.midX - 3, y: size.height - 31, width: 6, height: 6)), with: .color(Color(hex: 0xC2500A)))
             }
         }
         for n in lo...hi where NoteName.isBlack(n) {
             let r = blackRect(n, whites: whites, ww: ww, h: size.height)
-            let path = Path(roundedRect: r, cornerRadius: 2)
+            let sounds = n == live.sounding, down = held.contains(n) || sounds
             let ok = store.inScale(n, root: live.root)
-            ctx.fill(path, with: .color(held.contains(n) ? Theme.accent
-                                        : (n == live.root ? Theme.accent.opacity(0.6)
-                                           : (ok ? Color(hex: store.scaleOn ? 0x3A3A3A : 0x1A1A1A) : Color(hex: 0x050505)))))
-            if store.scaleOn && ok && ((n - store.tonic(for: live.root)) % 12 + 12) % 12 == 0 {
-                ctx.fill(Path(CGRect(x: r.minX + 2, y: 3, width: r.width - 4, height: 3)), with: .color(Theme.accent))
+            ctx.fill(Path(roundedRect: r.insetBy(dx: -1, dy: 0).offsetBy(dx: 1, dy: down ? 0 : 2), cornerRadius: 2), with: .color(.black.opacity(0.45)))
+            ctx.fill(Path(roundedRect: r, cornerRadius: 2), with: .color(Color(hex: 0x0A0A0A)))
+            let top = Path(roundedRect: CGRect(x: r.minX + 2, y: 0, width: r.width - 4, height: r.height - (down ? 2 : 7)), cornerRadius: 2)
+            ctx.fill(top, with: .color(held.contains(n) ? Theme.accent : n == live.root ? Color(hex: 0x9A4A12)
+                                       : ok ? Color(hex: store.scaleOn ? 0x45413D : 0x2A2725) : Color(hex: 0x131212)))
+            ctx.fill(Path(CGRect(x: r.minX + 3, y: r.height - (down ? 4 : 9), width: max(0, r.width - 6), height: 1)), with: .color(.white.opacity(0.22)))
+            if tonic(n, ok) {
+                ctx.fill(Path(CGRect(x: r.minX + 4, y: r.height * 0.62, width: r.width - 8, height: 3)), with: .color(Theme.accent))
             }
-            if n == live.sounding { ctx.stroke(path, with: .color(Theme.ink), lineWidth: 2) }
+            if sounds { ctx.stroke(top, with: .color(Theme.accent), lineWidth: 2.5) }
         }
+        // Le feutre rouge-brun d'où sortent les touches.
+        ctx.fill(Path(CGRect(x: 0, y: 0, width: size.width, height: 2)), with: .color(Color(hex: 0x7A380B)))
     }
 }
 
@@ -412,38 +465,5 @@ struct LinkLane: View {
             })
         }
         .help("Clic : aucun lien → lié au pas suivant → glissando vers le pas suivant")
-    }
-}
-
-/// Numéros de pas au-dessus de la grille ; le pas joué s'allume.
-struct StepNumbers: View {
-    @ObservedObject var store: Store
-    @ObservedObject var live: Live
-
-    var body: some View {
-        Canvas { ctx, size in
-            let p = store.current
-            let x0 = SequenceGrid.labelW
-            let colW = (size.width - x0) / CGFloat(p.length)
-            let here = live.playing && live.pattern == store.settings.current
-            ctx.draw(Text(Theme.spaced("pas")).font(Theme.mono(8, .bold)).foregroundColor(Theme.muted),
-                     at: CGPoint(x: x0 - 6, y: size.height / 2), anchor: .trailing)
-            for c in 0..<p.length {
-                let rect = CGRect(x: x0 + CGFloat(c) * colW + 1, y: 0, width: colW - 2, height: size.height)
-                let now = here && c == live.step
-                if now {
-                    ctx.fill(Path(roundedRect: rect, cornerRadius: 3), with: .color(Theme.accent))
-                }
-                let level = store.settings.stepLevel(c)
-                if level == 2 && !now {
-                    ctx.fill(Path(CGRect(x: rect.minX - 1, y: 2, width: 2, height: size.height - 4)),
-                             with: .color(Theme.accent.opacity(0.8)))
-                }
-                let color: Color = now ? Theme.bg : (level == 2 ? Theme.accent : (level == 1 ? Theme.ink : Theme.muted))
-                ctx.draw(Text("\(c + 1)").font(Theme.mono(colW < 22 ? 8 : 10, level > 0 ? .bold : .regular))
-                            .foregroundColor(color),
-                         at: CGPoint(x: rect.midX, y: rect.midY))
-            }
-        }
     }
 }

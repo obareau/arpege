@@ -50,6 +50,8 @@ final class Sequencer {
 
     let midi: MIDIIO
     let synth: Synth
+    /// Vélocité des notes envoyées, frappe par frappe.
+    let meter = Meter(floor: 0, fall: 190)
 
     /// Rappels, toujours sur le fil principal.
     var onTick: ((Tick) -> Void)?
@@ -599,6 +601,7 @@ final class Sequencer {
 
     private func noteOn(_ n: Int, _ v: Int, _ ch: Int) {
         if s.synthOn { synth.noteOn(n, v) }
+        meter.hit(Double(v))
         midi.send(0x90 | UInt8((ch - 1) & 0x0F), UInt8(n), UInt8(max(1, min(127, v))))
     }
 
