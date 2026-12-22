@@ -6,6 +6,10 @@
 
 ![Arpège en lecture](docs/screenshot.png)
 
+La **grande grille** : un clic replie les réglages, les notes prennent toute la place.
+
+![Grande grille : les réglages des pas repliés](docs/grande-grille.png)
+
 App native SwiftUI pour macOS 12.3 (Monterey) et plus récent, sur Apple Silicon comme sur Intel. Elle a un son intégré, sort en MIDI et se joue au clavier MIDI, à la souris ou au clavier de l'ordinateur.
 
 ## Télécharger
@@ -155,8 +159,6 @@ Sous la grille, une bande par réglage :
 Au-dessus de la grille, une **touche par pas** : claire, le pas joue ; sombre, il se tait. Un clic l'allume ou l'éteint, un glisser en change plusieurs. Elle porte le numéro du pas, en gras sur les temps, avec un voyant orange sur les débuts de mesure. En lecture, la touche du pas joué s'enfonce et s'allume.
 
 La grille se lit comme une partition : papier clair, une touche de piano par ligne, un temps sur deux ombré, le nom de la note écrit dedans ou juste à côté. Les lignes hors de la gamme sont grisées et le pas en cours passe au noir. Le bouton **⤢**, à gauche des touches, replie les réglages et donne toute la hauteur aux notes : pratique dans une petite fenêtre.
-
-![Grande grille : les réglages des pas repliés](docs/grande-grille.png)
 
 ### Enchaîner les motifs
 
